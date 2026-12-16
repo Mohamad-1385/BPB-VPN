@@ -929,7 +929,7 @@ class _CustomDomainTileState extends State<_CustomDomainTile> {
       help:
           'The domain must be registered on the same Cloudflare account. '
           'Just add a desired subdomain which is not available on Cloudflare yet. '
-          'BPB creates the DNS record and adds it to the worker.',
+          'Aether creates the DNS record and adds it to the worker.',
       validator: (v) => isDomain(v) ? null : 'Invalid domain',
     );
     if (domain == null || !mounted) return;
@@ -1018,7 +1018,7 @@ class _MitmCaTileState extends State<_MitmCaTile> {
         content: const Text(
           'Certificate will be saved to Downloads folder. Install it in Settings → '
           'Security → Encryption & credentials → Install a certificate → CA certificate.\n\n'
-          'Never share BPB certificate files with anyone. Whoever has them can sniff your '
+          'Never share Aether certificate files with anyone. Whoever has them can sniff your '
           'browser traffic.',
         ),
         actions: [
@@ -1428,7 +1428,7 @@ class _UpdateTileState extends State<_UpdateTile> {
       if (!mounted) return;
       if (update == null) {
         messenger.showSnackBar(
-          const SnackBar(content: Text('BPB is up to date')),
+          const SnackBar(content: Text('Aether is up to date')),
         );
       } else {
         await _offer(update);
@@ -1444,7 +1444,7 @@ class _UpdateTileState extends State<_UpdateTile> {
     final download = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('BPB ${update.version} is available'),
+        title: Text('Aether ${update.version} is available'),
         content: SingleChildScrollView(
           child: update.notes.isEmpty
               ? const Text('No release notes.')

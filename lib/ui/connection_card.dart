@@ -3,7 +3,6 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../models/settings.dart';
 import '../services/chain_proxy.dart';
-import '../services/my_ip.dart';
 import '../services/xray/models.dart';
 import '../state/app_state.dart';
 import 'chip_menu.dart';
@@ -35,10 +34,6 @@ class ConnectionCard extends StatelessWidget {
     ExitNode.psiphon => const ['TCP', 'UDP'],
     ExitNode.tor => const ['TCP'],
   };
-
-  static String _regionLabel(String code) => code.isEmpty
-      ? 'Fastest'
-      : '${countryFlag(code)} ${exitRegions[code] ?? code}';
 
   @override
   Widget build(BuildContext context) {
@@ -125,25 +120,6 @@ class ConnectionCard extends StatelessWidget {
                     )
                   : const SizedBox(width: double.infinity),
             ),
-            AnimatedSize(
-              duration: _rowAnimation,
-              curve: Curves.easeInOut,
-              alignment: Alignment.topCenter,
-              child: !isServerlessDns &&
-                      (exit == ExitNode.psiphon || exit == ExitNode.tor)
-                  ? _Row(
-                      icon: Symbols.location_on_rounded,
-                      label: 'Region',
-                      selector: ChipMenu(
-                        values: ['', ...exitRegions.keys],
-                        selected: state.device.exitRegion,
-                        label: _regionLabel,
-                        onSelected: state.setExitRegion,
-                        enabled: !state.isBusy,
-                      ),
-                    )
-                  : const SizedBox(width: double.infinity),
-            ),
             // The chain proxy this type exits through: names, with their tags in the open menu.
             AnimatedSize(
               duration: _rowAnimation,
@@ -207,7 +183,7 @@ class _TypeSelector extends StatelessWidget {
   const _TypeSelector();
 
   static String _protocol(ConnectionMode m) => switch (m) {
-    ConnectionMode.worker => 'HTTPS',
+    ConnectionMode.worker => 'Xray · VLESS/TLS',
     ConnectionMode.warp => 'WireGuard',
     // CONNECT-IP over HTTP/2 or 3: HTTPS either way.
     ConnectionMode.masque => 'HTTPS',

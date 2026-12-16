@@ -3,6 +3,8 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../models/settings.dart';
 import '../services/cloudflare_api.dart';
+import '../services/my_ip.dart';
+import '../services/xray/models.dart';
 import '../state/app_state.dart';
 import 'chip_menu.dart';
 import 'config_view_page.dart';
@@ -22,17 +24,45 @@ class HomePage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 76,
         title: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            // The status bar icon, tinted like the other icons.
-            ImageIcon(
-              const AssetImage('assets/icons/ic_stat_vpn.png'),
-              size: 24,
-              color: Theme.of(context).colorScheme.primary,
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                'A',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onPrimaryContainer,
+                  fontSize: 27,
+                  fontWeight: FontWeight.w800,
+                  height: 1,
+                ),
+              ),
             ),
-            const SizedBox(width: 6),
-            const Text('BPB', style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'AETHER',
+                  style: TextStyle(fontWeight: FontWeight.w700, height: 1.1),
+                ),
+                Text(
+                  'PRIVATE NETWORK',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
         actions: [
@@ -45,25 +75,50 @@ class HomePage extends StatelessWidget {
             enabled: !state.isBusy,
           ),
           const SizedBox(width: 4),
-          IconButton(
-            tooltip: 'Logs',
-            icon: const Icon(Symbols.bug_report_rounded),
-            onPressed: () =>
-                Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const LogPage())),
-          ),
-          IconButton(
-            tooltip: 'View config',
-            icon: const Icon(Symbols.data_object_rounded),
-            onPressed: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const ConfigViewPage())),
-          ),
-          IconButton(
-            tooltip: 'Settings',
-            icon: const Icon(Symbols.settings_rounded),
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const SettingsPage())),
+          PopupMenuButton<_HomeAction>(
+            tooltip: 'More options',
+            onSelected: (action) {
+              final page = switch (action) {
+                _HomeAction.logs => const LogPage(),
+                _HomeAction.config => const ConfigViewPage(),
+                _HomeAction.settings => const SettingsPage(),
+              };
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => page));
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: _HomeAction.logs,
+                child: Row(
+                  children: [
+                    Icon(Symbols.bug_report_rounded),
+                    SizedBox(width: 12),
+                    Text('Logs'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: _HomeAction.config,
+                child: Row(
+                  children: [
+                    Icon(Symbols.data_object_rounded),
+                    SizedBox(width: 12),
+                    Text('View config'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: _HomeAction.settings,
+                child: Row(
+                  children: [
+                    Icon(Symbols.settings_rounded),
+                    SizedBox(width: 12),
+                    Text('Settings'),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -75,18 +130,168 @@ class HomePage extends StatelessWidget {
             children: [
               if (state.needsReconnect) const _ReconnectBanner(),
               const _WorkerUpdateBanner(),
-              const SizedBox(height: 16),
+              const _HomeIntro(),
+              const SizedBox(height: 18),
+              const _LocationCard(),
+              const SizedBox(height: 12),
               const ConnectionCard(),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               const StatusCard(),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               const _TrafficRow(),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               // Worker requests only matter for the types that use the worker (Worker).
               if (state.worker != null && state.mode.needsWorker)
                 const _UsageCard(),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+enum _HomeAction { logs, config, settings }
+
+class _HomeIntro extends StatelessWidget {
+  const _HomeIntro();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'NETWORK CONTROL',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Your connection,\nyour way.',
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    height: 1.15,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            width: 62,
+            height: 62,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: scheme.primary.withValues(alpha: 0.25),
+                width: 1.5,
+              ),
+            ),
+            child: Icon(
+              Symbols.radar_rounded,
+              size: 30,
+              color: scheme.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LocationCard extends StatelessWidget {
+  const _LocationCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final serverlessDns =
+        state.mode == ConnectionMode.serverless &&
+        state.serverlessMode == ServerlessMode.dns;
+    final supportsRegion =
+        !serverlessDns &&
+        (state.mode == ConnectionMode.psiphon ||
+            state.mode == ConnectionMode.tor ||
+            state.exitNode == ExitNode.psiphon ||
+            state.exitNode == ExitNode.tor);
+    if (!supportsRegion) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final region = state.device.exitRegion;
+    final name = region.isEmpty
+        ? 'Fastest available'
+        : exitRegions[region] ?? region;
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12),
+      color: scheme.primaryContainer.withValues(alpha: 0.55),
+      elevation: 0,
+      shape: roundedShape(
+        kHeroRadius,
+        side: BorderSide(color: scheme.primary.withValues(alpha: 0.2)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: scheme.surface.withValues(alpha: 0.8),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              alignment: Alignment.center,
+              child: region.isEmpty
+                  ? Icon(
+                      Symbols.public_rounded,
+                      size: 25,
+                      color: scheme.primary,
+                    )
+                  : Text(
+                      countryFlag(region),
+                      style: const TextStyle(fontSize: 24),
+                    ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'EXIT LOCATION',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      letterSpacing: 1,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(name, style: theme.textTheme.titleMedium),
+                ],
+              ),
+            ),
+            ChipMenu<String>(
+              values: ['', ...exitRegions.keys],
+              selected: region,
+              label: (code) => code.isEmpty
+                  ? 'Fastest'
+                  : '${countryFlag(code)} ${exitRegions[code] ?? code}',
+              onSelected: state.setExitRegion,
+              enabled: !state.isBusy,
+            ),
+          ],
         ),
       ),
     );
@@ -151,7 +356,7 @@ class _WorkerUpdateBanner extends StatelessWidget {
         : 'Worker update required';
     final subtitle = deploying
         ? 'Deploying the latest worker script.'
-        : error ?? 'Update the worker to connect with VLESS.';
+        : error ?? 'Update the worker to connect with Aether (VLESS).';
 
     return Card(
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),

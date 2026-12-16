@@ -1,7 +1,8 @@
 /// How traffic reaches the internet.
 enum ConnectionMode {
-  /// VLESS over WebSocket + TLS through the worker; see [ConnectionVariant].
-  worker('VLESS'),
+  /// BPB's Aether-branded route: Xray-core using VLESS over WebSocket + TLS.
+  /// Aether is a product identity, not a new wire protocol.
+  worker('Aether'),
 
   /// WireGuard to Cloudflare WARP (no worker); see [ConnectionVariant].
   warp('WARP'),

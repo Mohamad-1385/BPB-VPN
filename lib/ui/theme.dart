@@ -11,22 +11,22 @@ import '../models/theme_color.dart';
 // extra-large shape; the smaller cards around it share one radius so they read as a group.
 
 /// Status card.
-const kHeroRadius = 28.0;
+const kHeroRadius = 30.0;
 
 /// Traffic, usage and banner cards.
-const kCardRadius = 20.0;
+const kCardRadius = 22.0;
 
 /// Material's default card radius, for the other cards in the app.
-const kSmallCardRadius = 12.0;
+const kSmallCardRadius = 16.0;
 
 /// Dialogs (Material's default radius).
-const kDialogRadius = 28.0;
+const kDialogRadius = 30.0;
 
 /// Menus and dropdown lists.
 const kMenuRadius = 16.0;
 
 /// Text fields and dropdown fields, like the small cards they sit in.
-const kInputRadius = 12.0;
+const kInputRadius = 16.0;
 
 /// Superellipse ("squircle") corners everywhere: they blend into the edges more smoothly
 /// than circular ones.
@@ -81,6 +81,13 @@ ThemeData _buildTheme(ColorScheme scheme) {
     colorScheme: scheme,
     useMaterial3: true,
     fontFamily: 'Baloo',
+    scaffoldBackgroundColor: scheme.surfaceContainerLowest,
+    appBarTheme: AppBarTheme(
+      backgroundColor: scheme.surfaceContainerLowest,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+    ),
     listTileTheme: const ListTileThemeData(
       contentPadding: EdgeInsets.symmetric(horizontal: 20),
     ),
