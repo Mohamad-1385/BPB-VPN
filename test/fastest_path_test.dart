@@ -18,6 +18,8 @@ void main() {
   test('a Location choice pins Psiphon and the country, fastest clears it', () async {
     final state = await ready();
     state.setMode(ConnectionMode.serverless);
+    // Serverless's DNS mode has no exit to choose; use the one that does.
+    state.setServerlessMode(ServerlessMode.domainFronting);
     state.setExitNode(ExitNode.worker);
     expect(state.exitNode, ExitNode.worker);
 
