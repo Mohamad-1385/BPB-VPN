@@ -75,8 +75,8 @@ socks://user:pass@192.0.2.2:1080
 
   test('WireGuard and Hysteria2 chains ride every UDP-carrying connection', () {
     final udpModes = [
-      ConnectionMode.masque,
       ConnectionMode.warp,
+      ConnectionMode.masque,
       ConnectionMode.shadowsocks,
       ConnectionMode.trojan,
       ConnectionMode.hysteria2,

@@ -25,17 +25,17 @@ XrayConfigBuilder builder(Map<String, dynamic> profile) => XrayConfigBuilder(
 
 /// The outbound whose tag routing sends traffic through ("proxy"), as a map.
 Map<String, dynamic> proxyOutbound(Map<String, dynamic> config) {
-  final outbounds = (config['outbounds'] as List).whereType<Map>();
+  final outbounds = (config['outbounds'] as List).whereType<Map<String, dynamic>>();
   return outbounds.firstWhere((o) => o['tag'] == 'proxy');
 }
 
 Map<String, dynamic> udpBlockRules(Map<String, dynamic> config) {
   final rules = (config['routing'] as Map)['rules'] as List;
   return rules
-      .whereType<Map>()
+      .whereType<Map<String, dynamic>>()
       .firstWhere(
         (r) => r['network'] == 'udp' && r['outboundTag'] == 'block',
-        orElse: () => const {},
+        orElse: () => <String, dynamic>{},
       );
 }
 

@@ -81,8 +81,8 @@ void main() {
       () {
     expect(ConnectionMode.values.where((mode) => mode.verifiesConnection), [
       ConnectionMode.worker,
-      ConnectionMode.masque,
       ConnectionMode.warp,
+      ConnectionMode.masque,
       ConnectionMode.ssh,
       ConnectionMode.shadowsocks,
       ConnectionMode.trojan,

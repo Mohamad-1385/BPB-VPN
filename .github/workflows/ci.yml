@@ -41,6 +41,25 @@ jobs:
 
       - run: flutter pub get --enforce-lockfile
 
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      # Output is annotated so failures are readable without the (unreachable) job logs.
+      - name: flutter analyze
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos --no-fatal-warnings > analyze.log 2>&1
+          status=$?
+          cat analyze.log
+          if [ $status -ne 0 ]; then
+            grep -E " • " analyze.log | head -60 | sed 's/^/::error::/' || true
+          fi
+          exit $status
 
-      - run: flutter test --no-pub
+      - name: flutter test
+        run: |
+          set +e
+          flutter test --no-pub > test.log 2>&1
+          status=$?
+          cat test.log
+          if [ $status -ne 0 ]; then
+            grep -E "FAILED|Expected:|Actual:|Which:|Exception|Error:" test.log | head -60 | sed 's/^/::error::/' || true
+          fi
+          exit $status
