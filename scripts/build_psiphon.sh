@@ -20,6 +20,8 @@ export GOFLAGS=-mod=mod
 # compute the correct version for this revision.
 go mod edit -droprequire=github.com/Psiphon-Labs/psiphon-tunnel-core
 go get github.com/Psiphon-Labs/psiphon-tunnel-core@515c9365b86dda204e0759e870f2ba6690e043f4
+# A new graph means new transitive sums; complete them before the readonly build.
+go mod tidy
 export GOFLAGS=
 OUT=../android/app/src/main/jniLibs
 EXT=""; [[ "$HOST" == windows* ]] && EXT=".cmd"
