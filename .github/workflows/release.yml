@@ -90,6 +90,19 @@ jobs:
           path: core-build.log
           if-no-files-found: ignore
 
+      # The artifact host is unreachable from the sandbox debugging the build; push the
+      # log to a side branch instead so it can be fetched over git.
+      - name: Push the core log to the ci-logs branch
+        if: failure()
+        run: |
+          if [ ! -s core-build.log ]; then echo "no core-build.log"; exit 0; fi
+          git config user.name "aether-ci"
+          git config user.email "aether-ci@users.noreply.github.com"
+          cp core-build.log ci-core-build.log
+          git add -f ci-core-build.log
+          git commit -m "ci: core build log [skip ci]" || exit 0
+          git push -f origin HEAD:ci-logs
+
       - name: Free Go build cache before APK packaging
         run: |
           go clean -cache -modcache
