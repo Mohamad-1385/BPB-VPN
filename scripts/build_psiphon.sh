@@ -15,8 +15,10 @@ API=24
 # alone doesn't downgrade a newer local Go, so force it.
 export GOTOOLCHAIN=go1.26.11
 export GOFLAGS=-mod=mod
-# Resolve the pinned commit before building: a stale or hand-written pseudo-version is
-# corrected in place (no-op when current), so the build always tracks the real revision.
+# Build the exact commit. A stale hand-written pseudo-version (upstream rewrote
+# history) would block the module graph, so drop the requirement and let go get
+# compute the correct version for this revision.
+go mod edit -droprequire=github.com/Psiphon-Labs/psiphon-tunnel-core
 go get github.com/Psiphon-Labs/psiphon-tunnel-core@515c9365b86dda204e0759e870f2ba6690e043f4
 export GOFLAGS=
 OUT=../android/app/src/main/jniLibs

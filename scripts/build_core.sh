@@ -6,8 +6,9 @@ set -euo pipefail
 cd "$(dirname "$0")/../core"
 
 export GOFLAGS=-mod=mod
-# Resolve the pinned commit before building: a stale or hand-written pseudo-version is
-# corrected in place (no-op when current), so the build always tracks the real revision.
+# Build the exact commit: drop the requirement and let go get compute the correct
+# pseudo-version for this revision (a stale hand-written one would block the graph).
+go mod edit -droprequire=github.com/xtls/xray-core
 go get github.com/xtls/xray-core@8822721443495f2e03a5eb468924d522b87d6b7d
 export GOFLAGS=
 
