@@ -89,6 +89,7 @@ void main() {
       ConnectionMode.hysteria2,
       ConnectionMode.reality,
       ConnectionMode.wireguard,
+      ConnectionMode.xdrive,
     ]);
   });
 
@@ -552,7 +553,12 @@ void main() {
           }),
         ),
       );
-      const multiplexSettings = {'concurrency': 8, 'xudpConcurrency': 16};
+      const multiplexSettings = {
+        'concurrency': 8,
+        'xudpConcurrency': 16,
+        'maxInnerConns': 8,
+        'xudpMaxInnerConns': 16,
+      };
       final links = {
         'vless': 'vless://id@example.org:443?security=tls&type=tcp',
         'vmess': 'vmess://$vmess',

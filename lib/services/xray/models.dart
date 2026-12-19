@@ -36,7 +36,10 @@ enum ConnectionMode {
   reality('VLESS Reality'),
 
   /// A direct WireGuard server (WireGuardSettings).
-  wireguard('WireGuard');
+  wireguard('WireGuard'),
+
+  /// A direct VLESS stream carried over Google Drive file storage (the XDRIVE transport).
+  xdrive('XDRIVE');
 
   final String label;
   const ConnectionMode(this.label);
@@ -49,7 +52,8 @@ enum ConnectionMode {
       this == trojan ||
       this == hysteria2 ||
       this == reality ||
-      this == wireguard;
+      this == wireguard ||
+      this == xdrive;
 
   /// Whether the tunnel carries UDP (so UDP traffic isn't refused and UDP chains can exit):
   /// the worker and SSH are TCP only, Tor too; Psiphon carries UDP over udpgw.
@@ -60,7 +64,8 @@ enum ConnectionMode {
     trojan ||
     hysteria2 ||
     reality ||
-    wireguard => true,
+    wireguard ||
+    xdrive => true,
     worker || ssh || psiphon || tor || serverless => false,
   };
 

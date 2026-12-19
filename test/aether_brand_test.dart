@@ -9,13 +9,14 @@ void main() {
     expect(ConnectionMode.worker.hasVariants, isTrue);
   });
 
-  test('the five direct server types are direct, UDP-carrying tunnels', () {
+  test('the direct server types are direct, UDP-carrying tunnels', () {
     const direct = [
       ConnectionMode.shadowsocks,
       ConnectionMode.trojan,
       ConnectionMode.hysteria2,
       ConnectionMode.reality,
       ConnectionMode.wireguard,
+      ConnectionMode.xdrive,
     ];
     for (final mode in direct) {
       expect(mode.isDirectServer, isTrue, reason: mode.name);

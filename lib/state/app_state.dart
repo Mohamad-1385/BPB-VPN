@@ -217,6 +217,7 @@ class AppState extends ChangeNotifier {
       ConnectionMode.trojan,
       ConnectionMode.shadowsocks,
       ConnectionMode.wireguard,
+      ConnectionMode.xdrive,
       ConnectionMode.psiphon,
       ConnectionMode.tor,
       ConnectionMode.ssh,
@@ -232,6 +233,7 @@ class AppState extends ChangeNotifier {
         ConnectionMode.trojan => profile.trojan.isConfigured,
         ConnectionMode.shadowsocks => profile.shadowsocks.isConfigured,
         ConnectionMode.wireguard => profile.wireguard.isConfigured,
+        ConnectionMode.xdrive => profile.xdrive.isConfigured,
         _ => true,
       })
         m,

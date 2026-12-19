@@ -28,6 +28,7 @@ bool _configured(XrayContext ctx) => switch (ctx.mode) {
   ConnectionMode.hysteria2 => ctx.profile.hysteria2.isConfigured,
   ConnectionMode.reality => ctx.profile.reality.isConfigured,
   ConnectionMode.wireguard => ctx.profile.wireguard.isConfigured,
+  ConnectionMode.xdrive => ctx.profile.xdrive.isConfigured,
   _ => false,
 };
 
@@ -38,6 +39,7 @@ String? _serverAddress(XrayContext ctx) => switch (ctx.mode) {
   ConnectionMode.hysteria2 => ctx.profile.hysteria2.server.trim(),
   ConnectionMode.reality => ctx.profile.reality.server.trim(),
   ConnectionMode.wireguard => ctx.profile.wireguard.server.trim(),
+  ConnectionMode.xdrive => ctx.profile.xdrive.server.trim(),
   _ => '',
 }.emptyToNull;
 
@@ -55,6 +57,8 @@ String _configureHint(ConnectionMode mode) => switch (mode) {
     'Configure a VLESS Reality server first from the home card.',
   ConnectionMode.wireguard =>
     'Configure a WireGuard server first from the home card.',
+  ConnectionMode.xdrive =>
+    'Configure an XDRIVE server first from the home card.',
   _ => 'Configure the server first from the home card.',
 };
 
@@ -65,8 +69,40 @@ outbound.Outbound _serverOutbound(XrayContext ctx, String server) =>
       ConnectionMode.hysteria2 => _hysteria2(ctx, server),
       ConnectionMode.reality => _reality(ctx, server),
       ConnectionMode.wireguard => _wireguard(ctx, server),
+      ConnectionMode.xdrive => _xdrive(ctx, server),
       _ => throw StateError('Not a direct server type: ${ctx.mode.name}'),
     };
+
+/// XDRIVE: VLESS with its required encryption and a 128-way multiplex, carried over the Drive
+/// folder. The transport dials the Google front with h2 (TCP) or h3 (QUIC) under a Google SNI.
+outbound.Vless _xdrive(XrayContext ctx, String s) {
+  final cfg = ctx.profile.xdrive;
+  return outbound.Vless(
+    tag: 'proxy',
+    address: s,
+    port: cfg.port,
+    id: cfg.uuid,
+    encryption: cfg.encryption,
+    multiplex: const outbound.Multiplex(concurrency: 128, xudpConcurrency: 128),
+    streamSettings: StreamSettings(
+      network: Xdrive(
+        remoteFolder: cfg.folder.trim(),
+        service: 'google-drive',
+        secrets: [
+          cfg.clientId.trim(),
+          cfg.clientSecret.trim(),
+          cfg.refreshToken.trim(),
+        ],
+      ),
+      security: Tls(
+        serverName: cfg.sni.trim().isEmpty ? 'www.google.com' : cfg.sni.trim(),
+        fingerprint: 'chrome',
+        alpn: cfg.network == 'h3' ? const ['h3'] : const ['h2'],
+      ),
+      sockopt: _dial(ctx, s),
+    ),
+  );
+}
 
 /// Socket options for dialing the server: a domain needs the local DNS (UseIP) and prefers the
 /// faster address family; an IP is dialed as it is.

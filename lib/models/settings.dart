@@ -915,6 +915,77 @@ class Hysteria2Settings {
 }
 
 /// A direct VLESS + REALITY server (the VLESS Reality connection type).
+/// XDRIVE: a VLESS stream carried over Google Drive file storage. `server` is the Google front
+/// the transport dials (a real Google address on 443); the OAuth triple is a Google Cloud
+/// client id / client secret / refresh token; `encryption` is the client half of an
+/// `xray vlessenc` pair (the server holds the matching `decryption`).
+class XdriveSettings {
+  final String server;
+  final int port;
+  final String uuid;
+  final String encryption;
+  final String folder;
+  final String clientId;
+  final String clientSecret;
+  final String refreshToken;
+  final String sni;
+
+  /// The carrier's HTTP version: h2 over TCP, or h3 over QUIC.
+  final String network;
+
+  const XdriveSettings({
+    this.server = '',
+    this.port = 443,
+    this.uuid = '',
+    this.encryption = '',
+    this.folder = '',
+    this.clientId = '',
+    this.clientSecret = '',
+    this.refreshToken = '',
+    this.sni = 'www.google.com',
+    this.network = 'h2',
+  });
+
+  bool get isConfigured =>
+      server.trim().isNotEmpty &&
+      uuid.trim().isNotEmpty &&
+      encryption.trim().isNotEmpty &&
+      folder.trim().isNotEmpty &&
+      clientId.trim().isNotEmpty &&
+      clientSecret.trim().isNotEmpty &&
+      refreshToken.trim().isNotEmpty;
+
+  static XdriveSettings parse(Object? value) {
+    final j = _map(value);
+    const d = XdriveSettings();
+    return XdriveSettings(
+      server: _str(j['server'], d.server),
+      port: _int(j['port'], d.port),
+      uuid: _str(j['uuid'], d.uuid),
+      encryption: _str(j['encryption'], d.encryption),
+      folder: _str(j['folder'], d.folder),
+      clientId: _str(j['clientId'], d.clientId),
+      clientSecret: _str(j['clientSecret'], d.clientSecret),
+      refreshToken: _str(j['refreshToken'], d.refreshToken),
+      sni: _str(j['sni'], d.sni),
+      network: _choice(j['network'], {'h2', 'h3'}, d.network),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'server': server,
+    'port': port,
+    'uuid': uuid,
+    'encryption': encryption,
+    'folder': folder,
+    'clientId': clientId,
+    'clientSecret': clientSecret,
+    'refreshToken': refreshToken,
+    'sni': sni,
+    'network': network,
+  };
+}
+
 class RealitySettings {
   final String server;
   final int port;
@@ -1279,6 +1350,7 @@ class Profile {
   final TrojanSettings trojan;
   final Hysteria2Settings hysteria2;
   final RealitySettings reality;
+  final XdriveSettings xdrive;
   final WireGuardSettings wireguard;
 
   /// The saved chain proxies (Settings → Chain proxies); which one a connection uses is the
@@ -1324,6 +1396,7 @@ class Profile {
     this.trojan = const TrojanSettings(),
     this.hysteria2 = const Hysteria2Settings(),
     this.reality = const RealitySettings(),
+    this.xdrive = const XdriveSettings(),
     this.wireguard = const WireGuardSettings(),
     this.chains = const [],
     this.fragments = const [Fragment()],
@@ -1344,6 +1417,7 @@ class Profile {
     trojan: TrojanSettings.parse(j['trojan']),
     hysteria2: Hysteria2Settings.parse(j['hysteria2']),
     reality: RealitySettings.parse(j['reality']),
+    xdrive: XdriveSettings.parse(j['xdrive']),
     wireguard: WireGuardSettings.parse(j['wireguard']),
     chains: (j['chains'] as List? ?? const [])
         .map(ChainProxy.parse)
@@ -1372,6 +1446,7 @@ class Profile {
     'trojan': trojan.toJson(),
     'hysteria2': hysteria2.toJson(),
     'reality': reality.toJson(),
+    'xdrive': xdrive.toJson(),
     'wireguard': wireguard.toJson(),
     'chains': chains.map((c) => c.toJson()).toList(),
     'fragments': fragments.map((f) => f.toJson()).toList(),
@@ -1410,6 +1485,7 @@ class Profile {
     json.remove('hysteria2');
     json.remove('reality');
     json.remove('wireguard');
+    json.remove('xdrive');
     return json;
   }
 
@@ -1423,7 +1499,8 @@ class Profile {
       .updated('trojan', trojan.toJson())
       .updated('hysteria2', hysteria2.toJson())
       .updated('reality', reality.toJson())
-      .updated('wireguard', wireguard.toJson());
+      .updated('wireguard', wireguard.toJson())
+      .updated('xdrive', xdrive.toJson());
 
   /// A copy with [path] ("vless.ech.enabled") set to [value], re-validated.
   Profile updated(String path, Object? value) =>

@@ -59,6 +59,7 @@ String _section(ConnectionMode mode) => switch (mode) {
   ConnectionMode.hysteria2 => 'hysteria2',
   ConnectionMode.reality => 'reality',
   ConnectionMode.wireguard => 'wireguard',
+  ConnectionMode.xdrive => 'xdrive',
   _ => throw StateError('Not a direct server type: ${mode.name}'),
 };
 
@@ -212,6 +213,40 @@ List<_Field> _fields(ConnectionMode mode) => switch (mode) {
       helper: 'Three comma separated numbers, e.g. 1, 2, 3.',
     ),
   ],
+  ConnectionMode.xdrive => const [
+    _Field(
+      'server',
+      'Google front address',
+      required: true,
+      helper: 'A real Google IP or host the transport dials on 443.',
+    ),
+    _Field(
+      'port',
+      'Port',
+      required: true,
+      keyboard: TextInputType.number,
+      validate: _port,
+    ),
+    _Field('uuid', 'UUID', secret: true, required: true),
+    _Field(
+      'encryption',
+      'VLESS encryption',
+      secret: true,
+      required: true,
+      helper: 'Client half of `xray vlessenc`; the server holds decryption.',
+    ),
+    _Field(
+      'folder',
+      'Drive folder ID',
+      required: true,
+      helper: 'The folder both ends share.',
+    ),
+    _Field('clientId', 'OAuth client ID', secret: true, required: true),
+    _Field('clientSecret', 'OAuth client secret', secret: true, required: true),
+    _Field('refreshToken', 'OAuth refresh token', secret: true, required: true),
+    _Field('sni', 'TLS SNI', helper: 'Defaults to www.google.com.'),
+    _Field('network', 'Carrier', options: ['h2', 'h3']),
+  ],
   _ => const <_Field>[],
 };
 
@@ -275,6 +310,7 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
       ConnectionMode.hysteria2 => profile.hysteria2.toJson(),
       ConnectionMode.reality => profile.reality.toJson(),
       ConnectionMode.wireguard => profile.wireguard.toJson(),
+      ConnectionMode.xdrive => profile.xdrive.toJson(),
       _ => <String, dynamic>{},
     };
     final out = <String, Object?>{};
@@ -701,6 +737,7 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
     ConnectionMode.hysteria2 => 'hysteria2://',
     ConnectionMode.reality => 'vless://…security=reality',
     ConnectionMode.wireguard => 'wireguard://',
+    ConnectionMode.xdrive => 'vless://…transport=xdrive',
     _ => 'share',
   };
 

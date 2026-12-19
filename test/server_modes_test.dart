@@ -79,6 +79,7 @@ void main() {
     expect(export.containsKey('hysteria2'), isFalse);
     expect(export.containsKey('reality'), isFalse);
     expect(export.containsKey('wireguard'), isFalse);
+    expect(export.containsKey('xdrive'), isFalse);
     expect(p.keepingPrivate(Profile.fromJson(export)).trojan.password,
         'also-secret');
   });
@@ -212,6 +213,41 @@ void main() {
       expect(peer['publicKey'], 'pk');
       expect(peer['allowedIPs'], ['0.0.0.0/0', '::/0']);
       expect(settings['remoteDNS'], ['10.0.0.1']);
+      expect(udpBlockRules(build.config), isEmpty);
+    });
+
+    test('XDRIVE writes xdriveSettings with the Drive secrets and multiplex', () async {
+      final build = await builder({
+        'xdrive': {
+          'server': '142.250.191.46',
+          'port': 443,
+          'uuid': '11111111-2222-3333-4444-555555555555',
+          'encryption': 'mlkem768x25519plus.native.0rtt.client-key',
+          'folder': '0AExampleFolderId',
+          'clientId': 'cid',
+          'clientSecret': 'csec',
+          'refreshToken': 'rtok',
+          'sni': 'www.google.com',
+          'network': 'h3',
+        },
+      }).build(ConnectionMode.xdrive);
+      final proxy = proxyOutbound(build.config);
+      expect(proxy['protocol'], 'vless');
+      final settings = proxy['settings'] as Map;
+      expect(settings['id'], '11111111-2222-3333-4444-555555555555');
+      expect(
+        settings['encryption'],
+        'mlkem768x25519plus.native.0rtt.client-key',
+      );
+      expect((settings['multiplex'] as Map)['maxInnerConns'], 128);
+      final stream = proxy['streamSettings'] as Map;
+      expect(stream['network'], 'xdrive');
+      expect(stream['security'], 'tls');
+      expect((stream['tlsSettings'] as Map)['alpn'], ['h3']);
+      final xdrive = stream['xdriveSettings'] as Map;
+      expect(xdrive['remoteFolder'], '0AExampleFolderId');
+      expect(xdrive['service'], 'google-drive');
+      expect(xdrive['secrets'], ['cid', 'csec', 'rtok']);
       expect(udpBlockRules(build.config), isEmpty);
     });
 

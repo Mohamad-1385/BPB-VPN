@@ -206,6 +206,33 @@ class Masque extends Network {
   };
 }
 
+/// XDRIVE: the stream carried through Google Drive file storage (or S3). Both ends share the
+/// folder and the OAuth triple; VLESS encryption comes from an `xray vlessenc` pair.
+class Xdrive extends Network {
+  const Xdrive({
+    required this.remoteFolder,
+    required this.service,
+    required this.secrets,
+  });
+
+  final String remoteFolder;
+  final String service;
+  final List<String> secrets;
+
+  @override
+  String get name => 'xdrive';
+
+  @override
+  String? get key => 'xdriveSettings';
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'remoteFolder': remoteFolder,
+    'service': service,
+    'secrets': secrets,
+  };
+}
+
 /// A network this app doesn't model (a chain proxy link's `type`): only its name is written, so
 /// Xray uses the network's defaults.
 class OtherNetwork extends Network {

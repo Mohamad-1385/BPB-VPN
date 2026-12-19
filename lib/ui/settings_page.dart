@@ -651,6 +651,14 @@ class SettingsPage extends StatelessWidget {
                 p.wireguard.server,
                 p.wireguard.port,
               ),
+              _serverTile(
+                context,
+                p,
+                ConnectionMode.xdrive,
+                Symbols.cloud_rounded,
+                p.xdrive.server,
+                p.xdrive.port,
+              ),
             ],
           ),
 
