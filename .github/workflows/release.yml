@@ -92,7 +92,7 @@ jobs:
           status=$?
           cat test.log
           if [ $status -ne 0 ]; then
-            tr '\r' '\n' < test.log | grep -E "FAILED|\\[E\\]|Expected:|Actual:|Which:|Exception|Error:|Reason:|Warning:" | head -100 | sed 's/^/::error::/' || true
+            tr '\r' '\n' < test.log | grep -E -A2 "FAILED|\\[E\\]|Expected:|Actual:|Which:|Exception|Error:|Reason:|Warning:" | head -120 | sed 's/^/::error::/' || true
           fi
           exit $status
 

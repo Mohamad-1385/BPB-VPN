@@ -51,7 +51,8 @@ void main() {
     final p = Profile.fromJson(const Profile().toJson())
         .updated('trojan.server', 'trojan.example.com')
         .updated('trojan.password', 'secret')
-        .updated('reality.uuid', '11111111-2222-3333-4444-555555555555')
+        .updated('reality.server', 'reality.example.com')
+    .updated('reality.uuid', '11111111-2222-3333-4444-555555555555')
         .updated('reality.sni', 'www.example.com')
         .updated('reality.publicKey', 'pbk')
         .updated('hysteria2.server', 'hy.example.com');

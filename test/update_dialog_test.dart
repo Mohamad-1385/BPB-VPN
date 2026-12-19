@@ -32,6 +32,7 @@ void main() {
     );
     // The page grew: make sure the tile is fully on screen before tapping it.
     await tester.ensureVisible(find.text('Check for updates'));
+    await tester.pump();
     await tester.tap(find.text('Check for updates'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
