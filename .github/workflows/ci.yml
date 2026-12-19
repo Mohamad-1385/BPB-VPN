@@ -56,10 +56,10 @@ jobs:
       - name: flutter test
         run: |
           set +e
-          flutter test --no-pub > test.log 2>&1
+          flutter test --no-pub --reporter expanded > test.log 2>&1
           status=$?
           cat test.log
           if [ $status -ne 0 ]; then
-            grep -E "FAILED|\[E\]|Expected:|Actual:|Which:|Exception|Error:|Reason:" test.log | head -80 | sed 's/^/::error::/' || true
+            tr '\r' '\n' < test.log | grep -E "FAILED|\\[E\\]|Expected:|Actual:|Which:|Exception|Error:|Reason:|Warning:" | head -100 | sed 's/^/::error::/' || true
           fi
           exit $status
