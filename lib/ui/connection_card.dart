@@ -74,9 +74,6 @@ class ConnectionCard extends StatelessWidget {
       ],
     };
     final chain = state.exitChain;
-    // A country can only be honoured by an exit that has regions: Psiphon or Tor.
-    final regionCapable =
-        exit == ExitNode.psiphon || exit == ExitNode.tor;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -183,7 +180,7 @@ class ConnectionCard extends StatelessWidget {
                       label: 'Location',
                       selector: ChipMenu(
                         values: ['', ...exitRegions.keys],
-                        selected: regionCapable ? state.device.exitRegion : '',
+                        selected: state.device.exitRegion,
                         label: _regionLabel,
                         onSelected: state.setExitLocation,
                         enabled: !state.isBusy,

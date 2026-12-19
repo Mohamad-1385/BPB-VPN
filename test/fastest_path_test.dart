@@ -18,22 +18,21 @@ void main() {
     return state;
   }
 
-  test('a Location choice pins Psiphon and the country, fastest clears it', () async {
+  test('a Location choice stores without switching the exit engine', () async {
     final state = await ready();
     state.setMode(ConnectionMode.serverless);
     // Serverless's DNS mode has no exit to choose; use the one that does.
     state.setServerlessMode(ServerlessMode.domainFronting);
     state.setExitNode(ExitNode.worker);
-    expect(state.exitNode, ExitNode.worker);
 
     state.setExitLocation('DE');
-    expect(state.exitNode, ExitNode.psiphon);
+    // No forced switch: the preference is stored for any mode to carry.
+    expect(state.exitNode, ExitNode.worker);
     expect(state.device.exitRegion, 'DE');
 
-    // The country is honoured by the region-capable exit; empty means any region.
     state.setExitLocation('');
     expect(state.device.exitRegion, '');
-    expect(state.exitNode, ExitNode.psiphon);
+    expect(state.exitNode, ExitNode.worker);
     // Let init's unawaited refreshes finish before the teardown disposes the state.
     await Future<void>.delayed(const Duration(milliseconds: 50));
   });

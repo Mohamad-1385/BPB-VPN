@@ -647,7 +647,7 @@ class WarpSettings {
     this.endpoints = const [],
     this.keepAlive = 10,
     this.speedTestInterval = 30,
-    this.enableReservedBytes = false,
+    this.enableReservedBytes = true,
     this.account,
   });
 
@@ -1543,12 +1543,17 @@ const torBridges = {
 
 /// Exit regions offered for Psiphon and Tor (Psiphon's egress regions), by ISO code.
 const exitRegions = {
+  'AE': 'United Arab Emirates',
+  'AR': 'Argentina',
   'AT': 'Austria',
   'AU': 'Australia',
   'BE': 'Belgium',
   'BG': 'Bulgaria',
+  'BR': 'Brazil',
   'CA': 'Canada',
   'CH': 'Switzerland',
+  'CL': 'Chile',
+  'CO': 'Colombia',
   'CZ': 'Czechia',
   'DE': 'Germany',
   'DK': 'Denmark',
@@ -1557,15 +1562,25 @@ const exitRegions = {
   'FI': 'Finland',
   'FR': 'France',
   'GB': 'United Kingdom',
+  'GR': 'Greece',
+  'HK': 'Hong Kong',
   'HR': 'Croatia',
   'HU': 'Hungary',
+  'ID': 'Indonesia',
   'IE': 'Ireland',
   'IN': 'India',
+  'IS': 'Iceland',
   'IT': 'Italy',
   'JP': 'Japan',
+  'KE': 'Kenya',
+  'KR': 'South Korea',
+  'LT': 'Lithuania',
   'LV': 'Latvia',
+  'MX': 'Mexico',
+  'MY': 'Malaysia',
   'NL': 'Netherlands',
   'NO': 'Norway',
+  'NZ': 'New Zealand',
   'PL': 'Poland',
   'PT': 'Portugal',
   'RO': 'Romania',
@@ -1573,7 +1588,10 @@ const exitRegions = {
   'SE': 'Sweden',
   'SG': 'Singapore',
   'SK': 'Slovakia',
+  'TW': 'Taiwan',
+  'UA': 'Ukraine',
   'US': 'United States',
+  'ZA': 'South Africa',
 };
 
 /// The deployment configs connect to (built from the selected one, see AppState.worker).

@@ -338,18 +338,10 @@ class AppState extends ChangeNotifier {
   /// [region]: an exitRegions code, or empty for the fastest (any region).
   void setExitRegion(String region) => write('device.exit.region', region);
 
-  /// The Location row's choice: a country pins a region-capable exit (Psiphon) first,
-  /// so the type actually leaves from there; empty keeps the fastest (any region).
-  void setExitLocation(String code) {
-    if (code.isEmpty) {
-      setExitRegion('');
-      return;
-    }
-    if (exitNode != ExitNode.psiphon && exitNode != ExitNode.tor) {
-      setExitNode(ExitNode.psiphon);
-    }
-    setExitRegion(code);
-  }
+  /// The Location row's choice: a stored exit-country preference for every mode.
+  /// Region-capable exits (Psiphon / Tor) honour it whenever they are the exit;
+  /// other exits keep their own path. Setting it never switches the engine.
+  void setExitLocation(String code) => setExitRegion(code);
 
   /// Tor type: a torBridges name.
   void setTorBridge(String bridge) =>
