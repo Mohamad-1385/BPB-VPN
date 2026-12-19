@@ -11,7 +11,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/sagernet/sing-box/box"
+	box "github.com/sagernet/sing-box"
 	"github.com/sagernet/sing-box/include"
 	"github.com/sagernet/sing-box/option"
 	"github.com/sagernet/sing-box/protocol/tuic"
