@@ -38,7 +38,8 @@ class ConnectionCard extends StatelessWidget {
       ConnectionMode.wireguard ||
       ConnectionMode.xdrive ||
       ConnectionMode.tuic ||
-      ConnectionMode.realtime => const ['TCP', 'UDP'],
+      ConnectionMode.realtime ||
+      ConnectionMode.dnsPath => const ['TCP', 'UDP'],
       ConnectionMode.anytls => const ['TCP'],
       _ => const [],
     },
@@ -275,7 +276,7 @@ class _ServerShortcut extends StatelessWidget {
       ConnectionMode.xdrive => (profile.xdrive.server, profile.xdrive.port),
       ConnectionMode.tuic => (profile.tuic.server, profile.tuic.port),
       ConnectionMode.anytls => (profile.anytls.server, profile.anytls.port),
-      ConnectionMode.realtime => _realtimeServer(profile),
+      ConnectionMode.realtime || ConnectionMode.dnsPath => _realtimeServer(profile),
       _ => ('', 0),
     };
     return server.trim().isEmpty ? 'Set up' : '${server.trim()}:$port';
@@ -336,6 +337,7 @@ class _TypeSelector extends StatelessWidget {
     ConnectionMode.tuic => 'TUIC',
     ConnectionMode.anytls => 'AnyTLS',
     ConnectionMode.realtime => 'SUB',
+    ConnectionMode.dnsPath => 'DNS',
   };
 
   @override

@@ -63,3 +63,24 @@ jobs:
             tr '\r' '\n' < test.log | grep -E -A2 "FAILED|\\[E\\]|Expected:|Actual:|Which:|Exception|Error:|Reason:|Warning:" | head -120 | sed 's/^/::error::/' || true
           fi
           exit $status
+
+  # Compiles the Go cores (and runs their pure-Go tests) so a helper or engine mistake
+  # fails here instead of at release time.
+  core-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache: false
+
+      - name: Build and test the cores
+        run: |
+          set -euo pipefail
+          cd core
+          go get github.com/sagernet/sing-box@v1.14.10
+          go mod tidy
+          go build ./...
+          go test ./dnsengine/ -count=1

@@ -93,6 +93,7 @@ void main() {
       ConnectionMode.tuic,
       ConnectionMode.anytls,
       ConnectionMode.realtime,
+      ConnectionMode.dnsPath,
     ]);
   });
 

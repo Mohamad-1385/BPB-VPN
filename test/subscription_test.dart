@@ -132,6 +132,31 @@ void main() {
     expect(tags, isNot(contains('exit-dialer')));
   });
 
+  test('DNS Path: the subscription dial rides the local DoH engine', () async {
+    final build = await builder({
+      'realtime': {
+        'url': 'https://example.com/sub',
+        'refreshSeconds': 30,
+        'links': [ssLink],
+        'fetchedAt': 1,
+        'selected': ssLink,
+      },
+    }).build(ConnectionMode.dnsPath);
+    // The engine config the Go core (core/dnsengine) starts next to Xray...
+    final engine = build.config['bpbDnsEngine'] as Map<String, dynamic>;
+    expect(engine['listen'], '127.0.0.1:1053');
+    expect((engine['servers'] as List).first, contains('dns-query'));
+    // ...and Xray's DNS hands its queries to that listener first.
+    final dnsServers = (build.config['dns'] as Map)['servers'] as List;
+    final pathServer = dnsServers
+        .cast<Map>()
+        .firstWhere((server) => server['tag'] == 'dns-path');
+    expect(pathServer['address'], '127.0.0.1');
+    expect(pathServer['port'], 1053);
+    // The connection itself is the same subscription dial as Realtime.
+    expect(proxyOutbound(build.config)['protocol'], 'shadowsocks');
+  });
+
   test('without any fetched servers the connect fails with a hint', () {
     expect(
       () => builder({

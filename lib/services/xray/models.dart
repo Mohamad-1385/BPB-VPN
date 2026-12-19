@@ -49,7 +49,11 @@ enum ConnectionMode {
 
   /// A live-refreshed subscription of share links: every connect re-pings the servers
   /// and dials the fastest one (RealtimeSettings).
-  realtime('Realtime Sub');
+  realtime('Realtime Sub'),
+
+  /// The same live subscription dialed as-is, but resolved through the local
+  /// encrypted-DNS engine (core/dnsengine) instead of plain DNS (RealtimeSettings).
+  dnsPath('DNS Path');
 
   final String label;
   const ConnectionMode(this.label);
@@ -67,7 +71,8 @@ enum ConnectionMode {
       this == xdrive ||
       this == tuic ||
       this == anytls ||
-      this == realtime;
+      this == realtime ||
+      this == dnsPath;
 
   /// Whether the tunnel carries UDP (so UDP traffic isn't refused and UDP chains can exit):
   /// the worker and SSH are TCP only, Tor too; Psiphon carries UDP over udpgw.
@@ -81,7 +86,8 @@ enum ConnectionMode {
     wireguard ||
     xdrive ||
     tuic ||
-    realtime => true,
+    realtime ||
+    dnsPath => true,
     worker || ssh || psiphon || tor || serverless || anytls => false,
   };
 

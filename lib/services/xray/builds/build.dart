@@ -43,6 +43,8 @@ Future<XrayBuild> buildConnection(
     return buildSingbox(ctx);
   }
   if (mode == ConnectionMode.realtime) return buildRealtime(ctx);
+  // DNS Path: the same live subscription, with the local DoH engine on top.
+  if (mode == ConnectionMode.dnsPath) return buildDnsPath(ctx);
   if (mode.isDirectServer) return buildServerConnection(ctx);
 
   final worker = ctx.worker;

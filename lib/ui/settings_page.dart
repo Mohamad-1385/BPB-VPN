@@ -627,6 +627,22 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ),
               ),
+              ListTile(
+                leading: const Icon(Symbols.dns_rounded),
+                title: const Text('DNS Path'),
+                subtitle: Text(
+                  p.realtime.links.isEmpty
+                      ? 'Subscription + encrypted DNS (local DoH engine)'
+                      : '${p.realtime.links.length} servers · encrypted DNS',
+                ),
+                trailing: const Icon(Symbols.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const ServerConfigPage(mode: ConnectionMode.dnsPath),
+                  ),
+                ),
+              ),
               _serverTile(
                 context,
                 p,

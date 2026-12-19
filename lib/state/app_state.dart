@@ -213,6 +213,7 @@ class AppState extends ChangeNotifier {
     for (final m in const [
       ConnectionMode.worker,
       ConnectionMode.realtime,
+      ConnectionMode.dnsPath,
       ConnectionMode.masque,
       ConnectionMode.warp,
       ConnectionMode.hysteria2,
@@ -234,6 +235,8 @@ class AppState extends ChangeNotifier {
         ConnectionMode.masque => profile.masque.account != null,
         ConnectionMode.ssh => profile.ssh.isConfigured,
         ConnectionMode.realtime => profile.realtime.isConfigured,
+        // DNS Path shares the subscription settings with Realtime.
+        ConnectionMode.dnsPath => profile.realtime.isConfigured,
         ConnectionMode.hysteria2 => profile.hysteria2.isConfigured,
         ConnectionMode.tuic => profile.tuic.isConfigured,
         ConnectionMode.anytls => profile.anytls.isConfigured,
@@ -787,7 +790,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _start() async {
-    if (mode == ConnectionMode.realtime) await _prepareRealtime();
+    if (mode == ConnectionMode.realtime || mode == ConnectionMode.dnsPath) {
+      await _prepareRealtime();
+    }
     final build = await buildConfig();
     // The Psiphon / Tor types connect directly. As an exit, Psiphon / Tor run only when the
     // config has their upstream inbound.

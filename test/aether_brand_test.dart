@@ -20,6 +20,7 @@ void main() {
       ConnectionMode.tuic,
       ConnectionMode.anytls,
       ConnectionMode.realtime,
+      ConnectionMode.dnsPath,
     ];
     for (final mode in direct) {
       expect(mode.isDirectServer, isTrue, reason: mode.name);

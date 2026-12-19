@@ -62,7 +62,7 @@ String _section(ConnectionMode mode) => switch (mode) {
   ConnectionMode.xdrive => 'xdrive',
   ConnectionMode.tuic => 'tuic',
   ConnectionMode.anytls => 'anytls',
-  ConnectionMode.realtime => 'realtime',
+  ConnectionMode.realtime || ConnectionMode.dnsPath => 'realtime',
   _ => throw StateError('Not a direct server type: ${mode.name}'),
 };
 
@@ -293,7 +293,7 @@ List<_Field> _fields(ConnectionMode mode) => switch (mode) {
       helper: 'Empty uses the server address.',
     ),
   ],
-  ConnectionMode.realtime => const [
+  ConnectionMode.realtime || ConnectionMode.dnsPath => const [
     _Field(
       'url',
       'Subscription URL',
@@ -380,7 +380,7 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
       ConnectionMode.xdrive => profile.xdrive.toJson(),
       ConnectionMode.tuic => profile.tuic.toJson(),
       ConnectionMode.anytls => profile.anytls.toJson(),
-      ConnectionMode.realtime => profile.realtime.toJson(),
+      ConnectionMode.realtime || ConnectionMode.dnsPath => profile.realtime.toJson(),
       _ => <String, dynamic>{},
     };
     final out = <String, Object?>{};
@@ -721,7 +721,8 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
                   ),
                 ),
               ),
-              if (_mode != ConnectionMode.realtime) ...[
+              if (_mode != ConnectionMode.realtime &&
+                  _mode != ConnectionMode.dnsPath) ...[
               const SizedBox(height: 16),
               const SectionHeader('Import'),
               Card(

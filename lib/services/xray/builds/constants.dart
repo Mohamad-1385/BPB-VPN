@@ -59,3 +59,7 @@ const singboxPort = 1086;
 /// The exit process's DNS server, the remote DNS of the Psiphon / Tor types: Tor's DNSPort,
 /// or Psiphon's own resolver (psiphon/dns.go).
 const exitDnsPort = 10830;
+
+/// The DNS Path engine's port: Xray hands its queries to the local DoH forwarder
+/// (core/dnsengine) that the config starts with `bpbDnsEngine`.
+const dnsEnginePort = 1053;
