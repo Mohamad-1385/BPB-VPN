@@ -1,4 +1,40 @@
-# ✨ Aether 1.6.0 — new engines, new look
+# ✨ Aether 1.7.0 — Realtime Sub & DNS Path
+
+Two subscription-powered connection types: the app now keeps a live server list,
+picks the fastest one on every connect, and a brand-new local engine carries your
+DNS over an encrypted path.
+
+## ⚡ Realtime Sub — live subscription, fastest server every time
+
+- One **subscription URL** (ships with the whitedns base64 list: 506 servers —
+  VLESS-Reality, VMess, Shadowsocks, Hysteria 2) feeds a new connection type.
+- On every connect the list is refreshed when it is older than **Refresh (seconds)**
+  (default 30; a failed fetch falls back to the cached servers), then every server
+  is **pinged live over TCP in parallel** and the fastest one is dialed — built for
+  sub-100 ms handshakes with no manual switching.
+- The home card shows the picked server (`host:port`) and the **SUB** badge;
+  Settings shows the live server count.
+
+## 🛡️ DNS Path — new method, new core, new engine
+
+- **DNS Path** rides the same live subscription for the connection and resolves
+  through a **brand-new Go engine** (`core/dnsengine`): a local DNS listener that
+  forwards every query over **encrypted DNS (DoH)** to Cloudflare / Google with
+  failover — the resolution path can't be poisoned or hijacked on the wire.
+- Xray hands its queries to the engine first; geo-local rules keep their own
+  servers, so local domains stay fast.
+- The engine starts and stops with the connection, compiled into the app core
+  alongside Xray and sing-box.
+
+## 🧪 Under the hood
+
+- A new CI job compiles the Go cores and runs their tests on every push, so a
+  core mistake surfaces before a release.
+- The chain-proxy builder was unified: the subscription dial and chain exits now
+  share one outbound builder.
+
+
+## 📜 Earlier: Aether 1.6.0 — new engines, new look
 
 Two new connection types ride a brand-new **sing-box** engine, WARP's handshake is
 fixed for everyone, Location now works on every type, and the whole app got a
