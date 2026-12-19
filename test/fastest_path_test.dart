@@ -6,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  // Plain tests: the platform channels below need the binding initialized.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   Future<AppState> ready() async {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
