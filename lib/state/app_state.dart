@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
@@ -444,9 +445,9 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  @override
   var _disposed = false;
 
+  @override
   void dispose() {
     _disposed = true;
     _stateSub?.cancel();

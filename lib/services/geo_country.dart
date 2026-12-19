@@ -36,7 +36,7 @@ class GeoCountry {
     var offset = 6;
     final codes = <String>[];
     for (var i = 0; i < count; i++) {
-      codes.add(String.fromCharCode(bytes[offset], bytes[offset + 1]));
+      codes.add(String.fromCharCodes([bytes[offset], bytes[offset + 1]]));
       offset += 2;
     }
     final records = (bytes.length - offset) ~/ 9;
