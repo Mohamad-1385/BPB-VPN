@@ -94,6 +94,10 @@ void main() {
       ConnectionMode.anytls,
       ConnectionMode.realtime,
       ConnectionMode.dnsPath,
+      ConnectionMode.auto,
+      ConnectionMode.premium,
+      ConnectionMode.instant,
+      ConnectionMode.free,
     ]);
   });
 

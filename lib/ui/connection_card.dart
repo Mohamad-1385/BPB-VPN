@@ -39,7 +39,11 @@ class ConnectionCard extends StatelessWidget {
       ConnectionMode.xdrive ||
       ConnectionMode.tuic ||
       ConnectionMode.realtime ||
-      ConnectionMode.dnsPath => const ['TCP', 'UDP'],
+      ConnectionMode.dnsPath ||
+      ConnectionMode.auto ||
+      ConnectionMode.premium ||
+      ConnectionMode.instant ||
+      ConnectionMode.free => const ['TCP', 'UDP'],
       ConnectionMode.anytls => const ['TCP'],
       _ => const [],
     },
@@ -184,7 +188,7 @@ class ConnectionCard extends StatelessWidget {
                       icon: Symbols.location_on_rounded,
                       label: 'Location',
                       selector: ChipMenu(
-                        values: ['', ...exitRegions.keys],
+                        values: ['', ...state.locationOptions],
                         selected: state.device.exitRegion,
                         label: _regionLabel,
                         onSelected: state.setExitLocation,
@@ -276,7 +280,12 @@ class _ServerShortcut extends StatelessWidget {
       ConnectionMode.xdrive => (profile.xdrive.server, profile.xdrive.port),
       ConnectionMode.tuic => (profile.tuic.server, profile.tuic.port),
       ConnectionMode.anytls => (profile.anytls.server, profile.anytls.port),
-      ConnectionMode.realtime || ConnectionMode.dnsPath => _realtimeServer(profile),
+      ConnectionMode.realtime ||
+      ConnectionMode.dnsPath ||
+      ConnectionMode.auto ||
+      ConnectionMode.premium ||
+      ConnectionMode.instant ||
+      ConnectionMode.free => _realtimeServer(profile),
       _ => ('', 0),
     };
     return server.trim().isEmpty ? 'Set up' : '${server.trim()}:$port';
@@ -338,6 +347,10 @@ class _TypeSelector extends StatelessWidget {
     ConnectionMode.anytls => 'AnyTLS',
     ConnectionMode.realtime => 'SUB',
     ConnectionMode.dnsPath => 'DNS',
+    ConnectionMode.auto => 'AUTO',
+    ConnectionMode.premium => 'PRM',
+    ConnectionMode.instant => 'FAST',
+    ConnectionMode.free => 'FREE',
   };
 
   @override

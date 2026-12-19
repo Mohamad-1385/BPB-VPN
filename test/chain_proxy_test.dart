@@ -86,6 +86,10 @@ socks://user:pass@192.0.2.2:1080
       ConnectionMode.tuic,
       ConnectionMode.realtime,
       ConnectionMode.dnsPath,
+      ConnectionMode.auto,
+      ConnectionMode.premium,
+      ConnectionMode.instant,
+      ConnectionMode.free,
     ];
     final wg = ChainInfo.of(wireGuardConfToChain(wgConf).link)!;
     expect(ConnectionMode.values.where(wg.canChainOver), udpModes);

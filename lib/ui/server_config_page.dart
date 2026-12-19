@@ -62,7 +62,12 @@ String _section(ConnectionMode mode) => switch (mode) {
   ConnectionMode.xdrive => 'xdrive',
   ConnectionMode.tuic => 'tuic',
   ConnectionMode.anytls => 'anytls',
-  ConnectionMode.realtime || ConnectionMode.dnsPath => 'realtime',
+  ConnectionMode.realtime ||
+  ConnectionMode.dnsPath ||
+  ConnectionMode.auto ||
+  ConnectionMode.premium ||
+  ConnectionMode.instant ||
+  ConnectionMode.free => 'realtime',
   _ => throw StateError('Not a direct server type: ${mode.name}'),
 };
 
@@ -293,7 +298,12 @@ List<_Field> _fields(ConnectionMode mode) => switch (mode) {
       helper: 'Empty uses the server address.',
     ),
   ],
-  ConnectionMode.realtime || ConnectionMode.dnsPath => const [
+  ConnectionMode.realtime ||
+  ConnectionMode.dnsPath ||
+  ConnectionMode.auto ||
+  ConnectionMode.premium ||
+  ConnectionMode.instant ||
+  ConnectionMode.free => const [
     _Field(
       'url',
       'Subscription URL',
@@ -380,7 +390,12 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
       ConnectionMode.xdrive => profile.xdrive.toJson(),
       ConnectionMode.tuic => profile.tuic.toJson(),
       ConnectionMode.anytls => profile.anytls.toJson(),
-      ConnectionMode.realtime || ConnectionMode.dnsPath => profile.realtime.toJson(),
+      ConnectionMode.realtime ||
+      ConnectionMode.dnsPath ||
+      ConnectionMode.auto ||
+      ConnectionMode.premium ||
+      ConnectionMode.instant ||
+      ConnectionMode.free => profile.realtime.toJson(),
       _ => <String, dynamic>{},
     };
     final out = <String, Object?>{};
@@ -722,7 +737,11 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
                 ),
               ),
               if (_mode != ConnectionMode.realtime &&
-                  _mode != ConnectionMode.dnsPath) ...[
+                  _mode != ConnectionMode.dnsPath &&
+                  _mode != ConnectionMode.auto &&
+                  _mode != ConnectionMode.premium &&
+                  _mode != ConnectionMode.instant &&
+                  _mode != ConnectionMode.free) ...[
               const SizedBox(height: 16),
               const SectionHeader('Import'),
               Card(

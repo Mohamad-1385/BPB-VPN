@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:bpb/models/settings.dart';
+import 'package:bpb/services/geo_country.dart';
+import 'package:bpb/services/psiphon_regions.dart';
 import 'package:bpb/services/subscription.dart';
 import 'package:bpb/services/xray/models.dart';
 import 'package:bpb/services/xray/xray_config_builder.dart';
@@ -155,6 +158,64 @@ void main() {
     expect(pathServer['port'], 1053);
     // The connection itself is the same subscription dial as Realtime.
     expect(proxyOutbound(build.config)['protocol'], 'shadowsocks');
+  });
+
+  test('Premium: the ranked pool rides the balancer with both engines', () async {
+    final build = await builder({
+      'realtime': {
+        'url': 'https://example.com/sub',
+        'refreshSeconds': 30,
+        'links': [vmessLink('10.0.0.5'), ssLink, hy2Link],
+        'fetchedAt': 1,
+        'selected': ssLink,
+        'ranked': [ssLink, vmessLink('10.0.0.5'), hy2Link],
+      },
+    }).build(ConnectionMode.premium);
+    final config = build.config;
+    final tags = [
+      for (final o in (config['outbounds'] as List).whereType<Map>()) o['tag'],
+    ];
+    expect(tags, containsAll(['proxy-0', 'proxy-1', 'proxy-2']));
+    // The leastPing balancer over proxy-* is what switches on its own when one
+    // of the pool's servers dies.
+    final routing = config['routing'] as Map;
+    expect((routing['balancers'] as List).single['selector'], 'proxy');
+    expect(config['burstObservatory'], isNotNull);
+    // Both local engines ride along: encrypted DNS and the path guard watching
+    // exactly the pool's endpoints.
+    expect((config['bpbDnsEngine'] as Map)['listen'], '127.0.0.1:1053');
+    final guard = config['bpbPathGuard'] as Map;
+    expect(guard['listen'], '127.0.0.1:1055');
+    final targets = (guard['targets'] as List).whereType<Map>().toList();
+    expect(targets, hasLength(3));
+    expect(targets.first['tag'], 'proxy-0');
+    expect(targets.first['port'], isA<int>());
+    // No chain exit: the pool dials straight out.
+    expect(tags, isNot(contains('exit-dialer')));
+  });
+
+  test('GeoCountry resolves menu countries from the bundled table', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    await GeoCountry.ensureLoaded();
+    expect(GeoCountry.of('8.8.8.8'), 'US');
+    // A non-menu country (the subscription has servers there too) reads as null:
+    // it just can't be picked as a Location.
+    expect(GeoCountry.of('185.164.175.52'), isNull);
+    expect(GeoCountry.of('not-an-ip'), isNull);
+  });
+
+  test('PsiphonRegions decodes packed hex entries (gzip and plain)', () {
+    const entry = '{"ipAddress":"192.0.2.1","region":"de","sshPort":443}';
+    const packed = '192.0.2.1 443 tag c2g= $entry';
+    final hex = [
+      for (final b in utf8.encode(packed)) b.toRadixString(16).padLeft(2, '0'),
+    ].join();
+    final fromGzip = PsiphonRegions.parse(gzip.encode(utf8.encode('$hex\n')));
+    expect(fromGzip, contains('DE'));
+    final fromPlain = PsiphonRegions.parse(utf8.encode('$hex\n'));
+    expect(fromPlain, contains('DE'));
+    // A region outside the menu's countries is dropped by the caller, not here.
+    expect(PsiphonRegions.parse(utf8.encode('$hex\n')), isNot(contains('XX')));
   });
 
   test('without any fetched servers the connect fails with a hint', () {

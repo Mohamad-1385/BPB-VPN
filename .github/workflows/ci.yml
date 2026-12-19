@@ -83,4 +83,4 @@ jobs:
           go get github.com/sagernet/sing-box@v1.14.10
           go mod tidy
           go build ./...
-          go test ./dnsengine/ -count=1
+          go test ./dnsengine/ ./pathguard/ -count=1

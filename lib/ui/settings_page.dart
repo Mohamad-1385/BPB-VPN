@@ -613,11 +613,11 @@ class SettingsPage extends StatelessWidget {
             children: [
               ListTile(
                 leading: const Icon(Symbols.refresh_rounded),
-                title: const Text('Realtime subscription'),
+                title: const Text('Subscription servers'),
                 subtitle: Text(
                   p.realtime.links.isEmpty
-                      ? 'Live update · fastest server on every connect'
-                      : '${p.realtime.links.length} servers · fastest on every connect',
+                      ? 'Realtime · Premium · Auto · Instant'
+                      : '${p.realtime.links.length} servers · Realtime / Premium / Auto / Instant',
                 ),
                 trailing: const Icon(Symbols.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(

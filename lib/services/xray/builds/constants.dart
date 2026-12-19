@@ -63,3 +63,7 @@ const exitDnsPort = 10830;
 /// The DNS Path engine's port: Xray hands its queries to the local DoH forwarder
 /// (core/dnsengine) that the config starts with `bpbDnsEngine`.
 const dnsEnginePort = 1053;
+
+/// The path guard's port: the health endpoint (core/pathguard) the config starts with
+/// `bpbPathGuard`; the app polls it while Premium / Auto are connected.
+const pathGuardPort = 1055;

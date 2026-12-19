@@ -43,6 +43,8 @@ flutter:
     # scripts/fetch_tor_bridges.sh (required before building).
     - assets/tor/
     - assets/dns/
+    # IP → country ranges (GeoLite2 snapshot, 49 exit countries) for the Location filter.
+    - assets/geo/
   fonts:
     - family: Baloo
       fonts:

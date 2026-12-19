@@ -1042,6 +1042,10 @@ class RealtimeSettings {
   /// The link picked for the current / next connection.
   final String selected;
 
+  /// The last ping ranking (fastest first, capped): the Premium urltest pool and the
+  /// path-guard probes are built from it. Private device data, never exported.
+  final List<String> ranked;
+
   /// The default subscription shipped with the app.
   static const defaultUrl =
       'https://raw.githubusercontent.com/iampedii/whitedns-sub/refs/heads/main/base64.txt';
@@ -1052,6 +1056,7 @@ class RealtimeSettings {
     this.links = const [],
     this.fetchedAt = 0,
     this.selected = '',
+    this.ranked = const [],
   });
 
   static RealtimeSettings parse(Object? value) {
@@ -1063,6 +1068,7 @@ class RealtimeSettings {
       links: (j['links'] as List? ?? const []).whereType<String>().toList(),
       fetchedAt: _int(j['fetchedAt'], d.fetchedAt),
       selected: _str(j['selected'], d.selected),
+      ranked: (j['ranked'] as List? ?? const []).whereType<String>().toList(),
     );
   }
 
@@ -1072,6 +1078,7 @@ class RealtimeSettings {
     'links': links,
     'fetchedAt': fetchedAt,
     'selected': selected,
+    'ranked': ranked,
   };
 
   bool get isConfigured => url.trim().isNotEmpty;

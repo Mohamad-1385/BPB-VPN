@@ -45,6 +45,14 @@ Future<XrayBuild> buildConnection(
   if (mode == ConnectionMode.realtime) return buildRealtime(ctx);
   // DNS Path: the same live subscription, with the local DoH engine on top.
   if (mode == ConnectionMode.dnsPath) return buildDnsPath(ctx);
+  // Premium / Auto: the ranked pool under the leastPing balancer + both engines.
+  if (mode == ConnectionMode.premium || mode == ConnectionMode.auto) {
+    return buildPremium(ctx);
+  }
+  // Instant / Free dial the picked link like Realtime (their prep differs, not the build).
+  if (mode == ConnectionMode.instant || mode == ConnectionMode.free) {
+    return buildRealtime(ctx);
+  }
   if (mode.isDirectServer) return buildServerConnection(ctx);
 
   final worker = ctx.worker;

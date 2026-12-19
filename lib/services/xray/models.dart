@@ -53,7 +53,24 @@ enum ConnectionMode {
 
   /// The same live subscription dialed as-is, but resolved through the local
   /// encrypted-DNS engine (core/dnsengine) instead of plain DNS (RealtimeSettings).
-  dnsPath('DNS Path');
+  dnsPath('DNS Path'),
+
+  /// One-tap universal: the subscription at full speed (urltest pool with the local
+  /// DoH engine), falling back to Psiphon when the subscription can't be reached —
+  /// no configuration, it just connects (RealtimeSettings).
+  auto('Aether Auto'),
+
+  /// The subscription's fastest servers as a live urltest pool that switches on its
+  /// own when one dies, resolved through the local DoH engine (RealtimeSettings).
+  premium('Aether Premium'),
+
+  /// The subscription connected instantly: no ping sweep on connect — the cached
+  /// pick goes out while the ranking refreshes in the background (RealtimeSettings).
+  instant('Aether Instant'),
+
+  /// A pool of share links baked into the app: no URL, no fetch, press connect
+  /// (builtinPool).
+  free('Aether Free');
 
   final String label;
   const ConnectionMode(this.label);
@@ -72,7 +89,11 @@ enum ConnectionMode {
       this == tuic ||
       this == anytls ||
       this == realtime ||
-      this == dnsPath;
+      this == dnsPath ||
+      this == auto ||
+      this == premium ||
+      this == instant ||
+      this == free;
 
   /// Whether the tunnel carries UDP (so UDP traffic isn't refused and UDP chains can exit):
   /// the worker and SSH are TCP only, Tor too; Psiphon carries UDP over udpgw.
@@ -87,7 +108,11 @@ enum ConnectionMode {
     xdrive ||
     tuic ||
     realtime ||
-    dnsPath => true,
+    dnsPath ||
+    auto ||
+    premium ||
+    instant ||
+    free => true,
     worker || ssh || psiphon || tor || serverless || anytls => false,
   };
 

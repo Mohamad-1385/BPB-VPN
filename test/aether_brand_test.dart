@@ -21,6 +21,10 @@ void main() {
       ConnectionMode.anytls,
       ConnectionMode.realtime,
       ConnectionMode.dnsPath,
+      ConnectionMode.auto,
+      ConnectionMode.premium,
+      ConnectionMode.instant,
+      ConnectionMode.free,
     ];
     for (final mode in direct) {
       expect(mode.isDirectServer, isTrue, reason: mode.name);
@@ -41,6 +45,12 @@ void main() {
       ConnectionMode.wireguard,
       ConnectionMode.xdrive,
       ConnectionMode.tuic,
+      ConnectionMode.realtime,
+      ConnectionMode.dnsPath,
+      ConnectionMode.auto,
+      ConnectionMode.premium,
+      ConnectionMode.instant,
+      ConnectionMode.free,
     ];
     for (final mode in udp) {
       expect(mode.carriesUdp, isTrue, reason: mode.name);
