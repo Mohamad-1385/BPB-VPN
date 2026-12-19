@@ -2,7 +2,7 @@ module bpb/psiphon
 
 go 1.26.0
 
-toolchain go1.26.10
+toolchain go1.26.11
 
 require github.com/Psiphon-Labs/psiphon-tunnel-core v1.0.11-0.20261216201441-515c9365b86d
 

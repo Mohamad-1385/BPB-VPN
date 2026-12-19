@@ -13,7 +13,7 @@ BIN="$NDK/toolchains/llvm/prebuilt/$HOST/bin"
 API=24
 # Psiphon's TLS fork only works with the Go version it targets; go.mod's toolchain line
 # alone doesn't downgrade a newer local Go, so force it.
-export GOTOOLCHAIN=go1.26.10
+export GOTOOLCHAIN=go1.26.11
 export GOFLAGS=-mod=mod
 # Resolve the pinned commit before building: a stale or hand-written pseudo-version is
 # corrected in place (no-op when current), so the build always tracks the real revision.
