@@ -57,10 +57,8 @@ jobs:
           ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: |
           if ! bash scripts/build_psiphon.sh > psiphon-build.log 2>&1; then
-            echo "::error::Psiphon build failed:"
-            grep -n -i -E "error|cannot|invalid|failed|mismatch|requires go" psiphon-build.log | tail -30 | sed 's/^/::error::/'
-            echo "::error::Last lines:"
-            tail -n 60 psiphon-build.log | sed 's/^/::error::/'
+            echo "::error::Psiphon build failed (log tail):"
+            tail -n 12 psiphon-build.log | sed 's/^/::error::/'
             exit 1
           fi
           tail -n 5 psiphon-build.log
@@ -73,10 +71,8 @@ jobs:
           ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_LATEST_HOME }}
         run: |
           if ! bash scripts/build_core.sh > core-build.log 2>&1; then
-            echo "::error::BPB core build failed:"
-            grep -n -i -E "error|cannot|invalid|failed|mismatch|requires go" core-build.log | tail -30 | sed 's/^/::error::/'
-            echo "::error::Last lines:"
-            tail -n 60 core-build.log | sed 's/^/::error::/'
+            echo "::error::BPB core build failed (log tail):"
+            tail -n 12 core-build.log | sed 's/^/::error::/'
             exit 1
           fi
           tail -n 5 core-build.log
