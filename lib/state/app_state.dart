@@ -164,6 +164,19 @@ class AppState extends ChangeNotifier {
   /// Bytes sent/received since the current connection started.
   int totalUp = 0;
   int totalDown = 0;
+
+  /// The 1 Hz traffic sample on its own listenable: the speed cards rebuild from this, so the
+  /// once-a-second sample never rebuilds the rest of the home page through [AppScope].
+  final ValueNotifier<({int up, int down, int totalUp, int totalDown})> traffic =
+      ValueNotifier((up: 0, down: 0, totalUp: 0, totalDown: 0));
+
+  void _publishTraffic() => traffic.value = (
+    up: upSpeed,
+    down: downSpeed,
+    totalUp: totalUp,
+    totalDown: totalDown,
+  );
+
   int? pingMs;
   bool pinging = false;
 
@@ -196,6 +209,11 @@ class AppState extends ChangeNotifier {
       ConnectionMode.worker,
       ConnectionMode.masque,
       ConnectionMode.warp,
+      ConnectionMode.hysteria2,
+      ConnectionMode.reality,
+      ConnectionMode.trojan,
+      ConnectionMode.shadowsocks,
+      ConnectionMode.wireguard,
       ConnectionMode.psiphon,
       ConnectionMode.tor,
       ConnectionMode.ssh,
@@ -206,6 +224,11 @@ class AppState extends ChangeNotifier {
         ConnectionMode.warp => profile.warp.account != null,
         ConnectionMode.masque => profile.masque.account != null,
         ConnectionMode.ssh => profile.ssh.isConfigured,
+        ConnectionMode.hysteria2 => profile.hysteria2.isConfigured,
+        ConnectionMode.reality => profile.reality.isConfigured,
+        ConnectionMode.trojan => profile.trojan.isConfigured,
+        ConnectionMode.shadowsocks => profile.shadowsocks.isConfigured,
+        ConnectionMode.wireguard => profile.wireguard.isConfigured,
         _ => true,
       })
         m,
@@ -388,6 +411,7 @@ class AppState extends ChangeNotifier {
     _stateSub?.cancel();
     _trafficTimer?.cancel();
     _lanTimer?.cancel();
+    traffic.dispose();
     super.dispose();
   }
 
@@ -519,7 +543,7 @@ class AppState extends ChangeNotifier {
     if (data is! Map ||
         data['format'] != _settingsFileFormat ||
         data['profile'] is! Map) {
-      throw const FormatException("This isn't a BPB settings file.");
+      throw const FormatException("This isn't an Aether settings file.");
     }
     final imported = Profile.fromJson(
       Map<String, dynamic>.from(data['profile'] as Map),
@@ -549,6 +573,8 @@ class AppState extends ChangeNotifier {
       if (!wasConnected && !sameSession) {
         needsReconnect = false;
         totalUp = totalDown = 0;
+        upSpeed = downSpeed = 0;
+        _publishTraffic();
         if (mode == ConnectionMode.ssh) unawaited(_rememberSshHostKey());
         unawaited(refreshMyIps());
         unawaited(refreshUsage());
@@ -557,6 +583,7 @@ class AppState extends ChangeNotifier {
     } else {
       _trafficTimer?.cancel();
       upSpeed = downSpeed = 0;
+      _publishTraffic();
       if (status == VpnStatus.disconnected) {
         pingMs = null;
         needsReconnect = false;
@@ -595,7 +622,8 @@ class AppState extends ChangeNotifier {
         downSpeed = t.down;
         totalUp = t.totalUp;
         totalDown = t.totalDown;
-        notifyListeners();
+        // Only the traffic cards listen to this; no global rebuild each second.
+        _publishTraffic();
       } catch (_) {
         // Core stopping; ignore.
       }

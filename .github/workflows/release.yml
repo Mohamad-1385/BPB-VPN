@@ -86,7 +86,7 @@ jobs:
 
       - run: flutter test --no-pub
 
-      - name: Sign release APKs
+      - name: Build release APKs (release key when secrets exist, debug key otherwise)
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -94,25 +94,24 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Release signing secrets are missing. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD in GitHub Settings > Secrets and variables > Actions."
-            exit 1
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            mkdir -p android/keystore
+            cleanup() {
+              rm -f android/key.properties android/keystore/release.jks
+            }
+            trap cleanup EXIT
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/keystore/release.jks
+            keytool -list -keystore android/keystore/release.jks \
+              -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+            {
+              printf 'storeFile=../keystore/release.jks\n'
+              printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
+              printf 'keyAlias=%s\n' "$KEY_ALIAS"
+              printf 'keyPassword=%s\n' "$KEY_PASSWORD"
+            } > android/key.properties
+          else
+            echo "::warning::Release signing secrets are missing; signing with the debug key so the APKs are still produced. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD in GitHub Settings > Secrets and variables > Actions for a release-key build."
           fi
-
-          mkdir -p android/keystore
-          cleanup() {
-            rm -f android/key.properties android/keystore/release.jks
-          }
-          trap cleanup EXIT
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/keystore/release.jks
-          keytool -list -keystore android/keystore/release.jks \
-            -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
-          {
-            printf 'storeFile=../keystore/release.jks\n'
-            printf 'storePassword=%s\n' "$KEYSTORE_PASSWORD"
-            printf 'keyAlias=%s\n' "$KEY_ALIAS"
-            printf 'keyPassword=%s\n' "$KEY_PASSWORD"
-          } > android/key.properties
           mkdir -p dist
           flutter build apk --release --split-per-abi --no-pub
           for abi in arm64-v8a armeabi-v7a x86_64; do

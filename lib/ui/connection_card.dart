@@ -7,6 +7,7 @@ import '../services/my_ip.dart';
 import '../services/xray/models.dart';
 import '../state/app_state.dart';
 import 'chip_menu.dart';
+import 'server_config_page.dart';
 import 'theme.dart';
 
 /// The connection's settings, above the status card: its type and mode, and where traffic
@@ -27,7 +28,13 @@ class ConnectionCard extends StatelessWidget {
     ExitNode.worker => switch (mode) {
       ConnectionMode.worker => const ['TCP'],
       ConnectionMode.ssh => const ['TCP'],
-      ConnectionMode.warp || ConnectionMode.masque => const ['TCP', 'UDP'],
+      ConnectionMode.warp ||
+      ConnectionMode.masque ||
+      ConnectionMode.shadowsocks ||
+      ConnectionMode.trojan ||
+      ConnectionMode.hysteria2 ||
+      ConnectionMode.reality ||
+      ConnectionMode.wireguard => const ['TCP', 'UDP'],
       _ => const [],
     },
     ExitNode.chain =>
@@ -67,26 +74,35 @@ class ConnectionCard extends StatelessWidget {
     };
     final chain = state.exitChain;
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      shape: roundedShape(
-        kHeroRadius,
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.75),
-          width: 0.75,
-        ),
-      ),
-      color: scheme.surfaceContainer,
-      elevation: 0,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const _Row(
-              icon: Symbols.category_rounded,
-              label: 'Connection',
-              selector: _TypeSelector(),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Container(
+        decoration: glassDecoration(scheme, radius: kHeroRadius),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const _Row(
+                  icon: Symbols.category_rounded,
+                  label: 'Connection',
+                  selector: _TypeSelector(),
+                ),
+            // The direct server types: the server this type dials, with a shortcut to edit it.
+            AnimatedSize(
+              duration: _rowAnimation,
+              curve: Curves.easeInOut,
+              alignment: Alignment.topCenter,
+              child: state.mode.isDirectServer
+                  ? const _Row(
+                      icon: Symbols.dns_rounded,
+                      label: 'Server',
+                      selector: _ServerShortcut(),
+                    )
+                  : const SizedBox(width: double.infinity),
             ),
             // The variant (Worker, WARP, MASQUE), Serverless's mode or Tor's bridges.
             AnimatedSize(
@@ -165,7 +181,9 @@ class ConnectionCard extends StatelessWidget {
                     )
                   : const SizedBox(width: double.infinity),
             ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -178,7 +196,6 @@ class _Row extends StatelessWidget {
   final String label;
   final Widget selector;
   const _Row({required this.icon, required this.label, required this.selector});
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -202,12 +219,58 @@ class _Row extends StatelessWidget {
   }
 }
 
+/// The current type's server (`host:port`, or "Set up" when it has none yet); opens its
+/// settings page.
+class _ServerShortcut extends StatelessWidget {
+  const _ServerShortcut();
+
+  static String _summary(ConnectionMode mode, Profile profile) {
+    final (server, port) = switch (mode) {
+      ConnectionMode.shadowsocks => (
+        profile.shadowsocks.server,
+        profile.shadowsocks.port,
+      ),
+      ConnectionMode.trojan => (profile.trojan.server, profile.trojan.port),
+      ConnectionMode.hysteria2 => (
+        profile.hysteria2.server,
+        profile.hysteria2.port,
+      ),
+      ConnectionMode.reality => (profile.reality.server, profile.reality.port),
+      ConnectionMode.wireguard => (
+        profile.wireguard.server,
+        profile.wireguard.port,
+      ),
+      _ => ('', 0),
+    };
+    return server.trim().isEmpty ? 'Set up' : '${server.trim()}:$port';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    return FilledButton.tonal(
+      onPressed: state.isBusy
+          ? null
+          : () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ServerConfigPage(mode: state.mode),
+              ),
+            ),
+      child: Text(
+        _summary(state.mode, state.profile),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+  }
+}
+
 /// Connection types. Every type except Serverless uses an Xray core outbound.
 class _TypeSelector extends StatelessWidget {
   const _TypeSelector();
 
   static String _protocol(ConnectionMode m) => switch (m) {
-    ConnectionMode.worker => 'HTTPS',
+    ConnectionMode.worker => 'VLESS/WS',
     ConnectionMode.warp => 'WireGuard',
     // CONNECT-IP over HTTP/2 or 3: HTTPS either way.
     ConnectionMode.masque => 'HTTPS',
@@ -216,6 +279,11 @@ class _TypeSelector extends StatelessWidget {
     // Psiphon's tunnels are all SSH based, under various obfuscation layers.
     ConnectionMode.psiphon => 'SSH',
     ConnectionMode.tor => 'Onion',
+    ConnectionMode.shadowsocks => 'SS',
+    ConnectionMode.trojan => 'TLS',
+    ConnectionMode.hysteria2 => 'QUIC',
+    ConnectionMode.reality => 'Reality',
+    ConnectionMode.wireguard => 'UDP',
   };
 
   @override

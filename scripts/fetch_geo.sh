@@ -9,6 +9,6 @@ ASSETS=../android/app/src/main/assets
 
 mkdir -p "$ASSETS"
 for f in geoip.dat geosite.dat; do
-  curl -fsSL --retry 3 -o "$ASSETS/$f" "$BASE/$f"
+  curl -fsSL --retry 10 --retry-delay 5 --retry-all-errors -o "$ASSETS/$f" "$BASE/$f"
 done
 ls -la "$ASSETS"/geoip.dat "$ASSETS"/geosite.dat

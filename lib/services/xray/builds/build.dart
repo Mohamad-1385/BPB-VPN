@@ -4,6 +4,7 @@ import '../selection.dart';
 import 'chain.dart';
 import 'other_cores.dart';
 import 'masque.dart';
+import 'server.dart';
 import 'serverless.dart';
 import 'warp.dart';
 import 'vless.dart';
@@ -37,6 +38,7 @@ Future<XrayBuild> buildConnection(
     return buildWarp(ctx, variant == ConnectionVariant.obfuscated);
   }
   if (mode == ConnectionMode.ssh) return buildSsh(ctx);
+  if (mode.isDirectServer) return buildServerConnection(ctx);
 
   final worker = ctx.worker;
   if (worker == null || ctx.uuid == null) {

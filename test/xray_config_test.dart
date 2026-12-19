@@ -77,12 +77,18 @@ PersistentKeepalive = 25
 ''';
 
 void main() {
-  test('only Worker, WARP and MASQUE use connection verification', () {
+  test('the tunnelled types use connection verification; Psiphon, Tor and Serverless do not',
+      () {
     expect(ConnectionMode.values.where((mode) => mode.verifiesConnection), [
       ConnectionMode.worker,
-      ConnectionMode.warp,
       ConnectionMode.masque,
+      ConnectionMode.warp,
       ConnectionMode.ssh,
+      ConnectionMode.shadowsocks,
+      ConnectionMode.trojan,
+      ConnectionMode.hysteria2,
+      ConnectionMode.reality,
+      ConnectionMode.wireguard,
     ]);
   });
 

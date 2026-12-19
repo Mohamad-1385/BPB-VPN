@@ -777,6 +777,302 @@ class SshSettings {
       (password.isNotEmpty || privateKey.trim().isNotEmpty);
 }
 
+/// A direct Shadowsocks server (the Shadowsocks connection type).
+class ShadowsocksSettings {
+  final String server;
+  final int port;
+  final String method;
+  final String password;
+
+  const ShadowsocksSettings({
+    this.server = '',
+    this.port = 8388,
+    this.method = 'chacha20-ietf-poly1305',
+    this.password = '',
+  });
+
+  static ShadowsocksSettings parse(Object? value) {
+    final j = _map(value);
+    const d = ShadowsocksSettings();
+    return ShadowsocksSettings(
+      server: _str(j['server'], d.server),
+      port: _int(j['port'], d.port),
+      method: _str(j['method'], d.method),
+      password: _str(j['password'], d.password),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'server': server,
+    'port': port,
+    'method': method,
+    'password': password,
+  };
+
+  bool get isConfigured =>
+      server.trim().isNotEmpty && password.trim().isNotEmpty;
+}
+
+/// A direct Trojan server (the Trojan connection type).
+class TrojanSettings {
+  final String server;
+  final int port;
+  final String password;
+
+  /// TLS server name; empty: the server address itself.
+  final String sni;
+  final String tlsFingerprint;
+  final bool allowInsecure;
+
+  const TrojanSettings({
+    this.server = '',
+    this.port = 443,
+    this.password = '',
+    this.sni = '',
+    this.tlsFingerprint = 'chrome',
+    this.allowInsecure = false,
+  });
+
+  static TrojanSettings parse(Object? value) {
+    final j = _map(value);
+    const d = TrojanSettings();
+    return TrojanSettings(
+      server: _str(j['server'], d.server),
+      port: _int(j['port'], d.port),
+      password: _str(j['password'], d.password),
+      sni: _str(j['sni'], d.sni),
+      tlsFingerprint: _str(j['tlsFingerprint'], d.tlsFingerprint),
+      allowInsecure: _bool(j['allowInsecure'], d.allowInsecure),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'server': server,
+    'port': port,
+    'password': password,
+    'sni': sni,
+    'tlsFingerprint': tlsFingerprint,
+    'allowInsecure': allowInsecure,
+  };
+
+  bool get isConfigured =>
+      server.trim().isNotEmpty && password.trim().isNotEmpty;
+}
+
+/// A direct Hysteria 2 server over QUIC (the Hysteria 2 connection type).
+class Hysteria2Settings {
+  final String server;
+  final int port;
+
+  /// The link's `auth`; empty when the server needs none.
+  final String auth;
+
+  /// TLS server name; empty: the server address itself.
+  final String sni;
+
+  /// Salamander obfuscation password (empty: off).
+  final String obfsPassword;
+
+  /// Port hopping range as given in a link's `mport` (for example "20000-50000"); empty: off.
+  final String portHopping;
+  final bool allowInsecure;
+
+  const Hysteria2Settings({
+    this.server = '',
+    this.port = 443,
+    this.auth = '',
+    this.sni = '',
+    this.obfsPassword = '',
+    this.portHopping = '',
+    this.allowInsecure = false,
+  });
+
+  static Hysteria2Settings parse(Object? value) {
+    final j = _map(value);
+    const d = Hysteria2Settings();
+    return Hysteria2Settings(
+      server: _str(j['server'], d.server),
+      port: _int(j['port'], d.port),
+      auth: _str(j['auth'], d.auth),
+      sni: _str(j['sni'], d.sni),
+      obfsPassword: _str(j['obfsPassword'], d.obfsPassword),
+      portHopping: _str(j['portHopping'], d.portHopping),
+      allowInsecure: _bool(j['allowInsecure'], d.allowInsecure),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'server': server,
+    'port': port,
+    'auth': auth,
+    'sni': sni,
+    'obfsPassword': obfsPassword,
+    'portHopping': portHopping,
+    'allowInsecure': allowInsecure,
+  };
+
+  bool get isConfigured => server.trim().isNotEmpty;
+}
+
+/// A direct VLESS + REALITY server (the VLESS Reality connection type).
+class RealitySettings {
+  final String server;
+  final int port;
+  final String uuid;
+
+  /// REALITY's destination site (its valid certificate is used).
+  final String sni;
+
+  /// The server's public key (`pbk`).
+  final String publicKey;
+
+  /// The server's short ID (`sid`); may be empty.
+  final String shortId;
+
+  /// `spx`; defaults to "/" as share links do.
+  final String spiderX;
+  final String flow;
+  final String fingerprint;
+
+  /// The link's transport: tcp (with vision: the default), grpc or ws.
+  final String transport;
+
+  /// The transport's host / path / grpc authority from the link; empty when unused.
+  final String host;
+  final String path;
+  final String authority;
+
+  const RealitySettings({
+    this.server = '',
+    this.port = 443,
+    this.uuid = '',
+    this.sni = '',
+    this.publicKey = '',
+    this.shortId = '',
+    this.spiderX = '/',
+    this.flow = 'xtls-rprx-vision',
+    this.fingerprint = 'chrome',
+    this.transport = 'tcp',
+    this.host = '',
+    this.path = '',
+    this.authority = '',
+  });
+
+  static RealitySettings parse(Object? value) {
+    final j = _map(value);
+    const d = RealitySettings();
+    return RealitySettings(
+      server: _str(j['server'], d.server),
+      port: _int(j['port'], d.port),
+      uuid: _str(j['uuid'], d.uuid),
+      sni: _str(j['sni'], d.sni),
+      publicKey: _str(j['publicKey'], d.publicKey),
+      shortId: _str(j['shortId'], d.shortId),
+      spiderX: _str(j['spiderX'], d.spiderX),
+      flow: _str(j['flow'], d.flow),
+      fingerprint: _str(j['fingerprint'], d.fingerprint),
+      transport: _choice(j['transport'], {'tcp', 'grpc', 'ws'}, d.transport),
+      host: _str(j['host'], d.host),
+      path: _str(j['path'], d.path),
+      authority: _str(j['authority'], d.authority),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'server': server,
+    'port': port,
+    'uuid': uuid,
+    'sni': sni,
+    'publicKey': publicKey,
+    'shortId': shortId,
+    'spiderX': spiderX,
+    'flow': flow,
+    'fingerprint': fingerprint,
+    'transport': transport,
+    'host': host,
+    'path': path,
+    'authority': authority,
+  };
+
+  bool get isConfigured =>
+      server.trim().isNotEmpty &&
+      uuid.trim().isNotEmpty &&
+      sni.trim().isNotEmpty &&
+      publicKey.trim().isNotEmpty;
+}
+
+/// A direct WireGuard server (the WireGuard connection type), from a wireguard:// link
+/// or a [Interface] config.
+class WireGuardSettings {
+  final String server;
+  final int port;
+  final String privateKey;
+  final String publicKey;
+  final String presharedKey;
+
+  /// Tunnel addresses (10.0.0.2/32, fd00::2/128…).
+  final List<String> address;
+  final List<String> allowedIps;
+
+  /// DNS servers inside the tunnel; IPs only are passed to Xray.
+  final List<String> dns;
+  final int mtu;
+  final List<int> reserved;
+  final int keepAlive;
+
+  const WireGuardSettings({
+    this.server = '',
+    this.port = 51820,
+    this.privateKey = '',
+    this.publicKey = '',
+    this.presharedKey = '',
+    this.address = const [],
+    this.allowedIps = const ['0.0.0.0/0', '::/0'],
+    this.dns = const [],
+    this.mtu = 0,
+    this.reserved = const [],
+    this.keepAlive = 25,
+  });
+
+  static WireGuardSettings parse(Object? value) {
+    final j = _map(value);
+    const d = WireGuardSettings();
+    return WireGuardSettings(
+      server: _str(j['server'], d.server),
+      port: _int(j['port'], d.port),
+      privateKey: _str(j['privateKey'], d.privateKey),
+      publicKey: _str(j['publicKey'], d.publicKey),
+      presharedKey: _str(j['presharedKey'], d.presharedKey),
+      address: _strList(j['address'], d.address),
+      allowedIps: _strList(j['allowedIps'], d.allowedIps),
+      dns: _strList(j['dns'], d.dns),
+      mtu: _int(j['mtu'], d.mtu),
+      reserved: _intList(j['reserved'], d.reserved),
+      keepAlive: _int(j['keepAlive'], d.keepAlive),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'server': server,
+    'port': port,
+    'privateKey': privateKey,
+    'publicKey': publicKey,
+    'presharedKey': presharedKey,
+    'address': address,
+    'allowedIps': allowedIps,
+    'dns': dns,
+    'mtu': mtu,
+    'reserved': reserved,
+    'keepAlive': keepAlive,
+  };
+
+  bool get isConfigured =>
+      server.trim().isNotEmpty &&
+      privateKey.trim().isNotEmpty &&
+      publicKey.trim().isNotEmpty &&
+      address.isNotEmpty;
+}
+
 class MasqueSettings {
   /// Transport used by MASQUE: HTTP/2 over TCP or HTTP/3 over QUIC.
   final String transport;
@@ -977,6 +1273,14 @@ class Profile {
   final SshSettings ssh;
   final TorSettings tor;
 
+  /// The direct server connection types: Shadowsocks, Trojan, Hysteria 2, VLESS Reality and
+  /// WireGuard. Private like [ssh]: their credentials never leave the device.
+  final ShadowsocksSettings shadowsocks;
+  final TrojanSettings trojan;
+  final Hysteria2Settings hysteria2;
+  final RealitySettings reality;
+  final WireGuardSettings wireguard;
+
   /// The saved chain proxies (Settings → Chain proxies); which one a connection uses is the
   /// device's choice (DeviceSettings.exitChains).
   final List<ChainProxy> chains;
@@ -1016,6 +1320,11 @@ class Profile {
     this.serverless = const ServerlessSettings(),
     this.ssh = const SshSettings(),
     this.tor = const TorSettings(),
+    this.shadowsocks = const ShadowsocksSettings(),
+    this.trojan = const TrojanSettings(),
+    this.hysteria2 = const Hysteria2Settings(),
+    this.reality = const RealitySettings(),
+    this.wireguard = const WireGuardSettings(),
     this.chains = const [],
     this.fragments = const [Fragment()],
     this.udpNoises = defaultUdpNoises,
@@ -1031,6 +1340,11 @@ class Profile {
     serverless: ServerlessSettings.parse(j['serverless']),
     ssh: SshSettings.parse(j['ssh']),
     tor: TorSettings.parse(j['tor']),
+    shadowsocks: ShadowsocksSettings.parse(j['shadowsocks']),
+    trojan: TrojanSettings.parse(j['trojan']),
+    hysteria2: Hysteria2Settings.parse(j['hysteria2']),
+    reality: RealitySettings.parse(j['reality']),
+    wireguard: WireGuardSettings.parse(j['wireguard']),
     chains: (j['chains'] as List? ?? const [])
         .map(ChainProxy.parse)
         .whereType<ChainProxy>()
@@ -1054,6 +1368,11 @@ class Profile {
     'serverless': serverless.toJson(),
     'ssh': ssh.toJson(),
     'tor': tor.toJson(),
+    'shadowsocks': shadowsocks.toJson(),
+    'trojan': trojan.toJson(),
+    'hysteria2': hysteria2.toJson(),
+    'reality': reality.toJson(),
+    'wireguard': wireguard.toJson(),
     'chains': chains.map((c) => c.toJson()).toList(),
     'fragments': fragments.map((f) => f.toJson()).toList(),
     'udpNoises': udpNoises.map((n) => n.toJson()).toList(),
@@ -1083,8 +1402,14 @@ class Profile {
     drop('warp', 'account');
     drop('masque', 'account');
     drop('tor', 'bridges');
-    // SSH credentials are private device data and never leave this device.
+    // SSH and the direct server credentials are private device data and never leave this
+    // device: only the server types' shapes are shared, never their keys and passwords.
     json.remove('ssh');
+    json.remove('shadowsocks');
+    json.remove('trojan');
+    json.remove('hysteria2');
+    json.remove('reality');
+    json.remove('wireguard');
     return json;
   }
 
@@ -1093,7 +1418,12 @@ class Profile {
       .updated('warp.account', warp.account?.toJson())
       .updated('masque.account', masque.account?.toJson())
       .updated('tor.bridges', tor.bridges)
-      .updated('ssh', ssh.toJson());
+      .updated('ssh', ssh.toJson())
+      .updated('shadowsocks', shadowsocks.toJson())
+      .updated('trojan', trojan.toJson())
+      .updated('hysteria2', hysteria2.toJson())
+      .updated('reality', reality.toJson())
+      .updated('wireguard', wireguard.toJson());
 
   /// A copy with [path] ("vless.ech.enabled") set to [value], re-validated.
   Profile updated(String path, Object? value) =>
@@ -1269,7 +1599,7 @@ class DeviceSettings {
     this.exitNodes = const {},
     this.exitChains = const {},
     this.exitRegion = '',
-    this.themeColor = 'blue',
+    this.themeColor = 'aurora',
     this.themeMode = 'system',
     this.deployment = '',
     this.setupDone = false,

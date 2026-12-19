@@ -13,26 +13,46 @@ import 'settings_page.dart';
 import 'theme.dart';
 import 'status_card.dart';
 
+/// The home page: the Aether header, the connection and status cards and the traffic,
+/// over a static aurora wash (see [AuroraBackground]).
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
+        toolbarHeight: 76,
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // The status bar icon, tinted like the other icons.
-            ImageIcon(
-              const AssetImage('assets/icons/ic_stat_vpn.png'),
-              size: 24,
-              color: Theme.of(context).colorScheme.primary,
+            const AetherMark(size: 42),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'AETHER',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    height: 1.05,
+                    letterSpacing: 2.4,
+                  ),
+                ),
+                Text(
+                  'PRIVATE NETWORK',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    letterSpacing: 1.7,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 6),
-            const Text('BPB', style: TextStyle(fontWeight: FontWeight.w600)),
           ],
         ),
         actions: [
@@ -69,23 +89,25 @@ class HomePage extends StatelessWidget {
       ),
       body: SafeArea(
         bottom: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Column(
-            children: [
-              if (state.needsReconnect) const _ReconnectBanner(),
-              const _WorkerUpdateBanner(),
-              const SizedBox(height: 16),
-              const ConnectionCard(),
-              const SizedBox(height: 16),
-              const StatusCard(),
-              const SizedBox(height: 16),
-              const _TrafficRow(),
-              const SizedBox(height: 16),
-              // Worker requests only matter for the types that use the worker (Worker).
-              if (state.worker != null && state.mode.needsWorker)
-                const _UsageCard(),
-            ],
+        child: AuroraBackground(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Column(
+              children: [
+                if (state.needsReconnect) const _ReconnectBanner(),
+                const _WorkerUpdateBanner(),
+                const SizedBox(height: 16),
+                const ConnectionCard(),
+                const SizedBox(height: 16),
+                const StatusCard(),
+                const SizedBox(height: 16),
+                const _TrafficRow(),
+                const SizedBox(height: 16),
+                // Worker requests only matter for the types that use the worker (Worker).
+                if (state.worker != null && state.mode.needsWorker)
+                  const _UsageCard(),
+              ],
+            ),
           ),
         ),
       ),
@@ -99,29 +121,23 @@ class _ReconnectBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Card(
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      shape: roundedShape(
-        kCardRadius,
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.75),
-          width: 0.75,
-        ),
-      ),
-      color: Theme.of(context).colorScheme.surfaceContainer,
-      elevation: 0,
-      child: ListTile(
-        leading: Icon(
-          Symbols.sync_rounded,
-          color: Theme.of(context).colorScheme.primary,
-        ),
-        title: const Text('Settings changed'),
-        subtitle: const Text('Reconnect to apply them.'),
-        trailing: FilledButton.tonal(
-          onPressed: state.reconnect,
-          child: const Text('Apply'),
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Container(
+        decoration: glassDecoration(scheme, radius: kCardRadius),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            leading: Icon(Symbols.sync_rounded, color: scheme.primary),
+            title: const Text('Settings changed'),
+            subtitle: const Text('Reconnect to apply them.'),
+            trailing: FilledButton.tonal(
+              onPressed: state.reconnect,
+              child: const Text('Apply'),
+            ),
+          ),
         ),
       ),
     );
@@ -153,78 +169,83 @@ class _WorkerUpdateBanner extends StatelessWidget {
         ? 'Deploying the latest worker script.'
         : error ?? 'Update the worker to connect with VLESS.';
 
-    return Card(
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-      shape: roundedShape(
-        kCardRadius,
-        side: BorderSide(
-          color: (error != null ? scheme.error : scheme.outlineVariant)
-              .withValues(alpha: 0.75),
-          width: 0.75,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Container(
+        decoration: glassDecoration(
+          scheme,
+          radius: kCardRadius,
+          glow: error != null ? scheme.error : scheme.primary,
+          glowBlur: 20,
+          glowAlpha: 0.16,
         ),
-      ),
-      color: scheme.surfaceContainer,
-      elevation: 0,
-      child: ListTile(
-        leading: Icon(
-          error != null ? Symbols.error_outline_rounded : Symbols.system_update_alt_rounded,
-          color: error != null ? scheme.error : scheme.primary,
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            leading: Icon(
+              error != null
+                  ? Symbols.error_outline_rounded
+                  : Symbols.system_update_alt_rounded,
+              color: error != null ? scheme.error : scheme.primary,
+            ),
+            title: Text(title),
+            subtitle: Text(
+              subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: deploying
+                ? const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : FilledButton.tonal(
+                    onPressed: () =>
+                        state.redeploy(s.account, s.deployment.type),
+                    child: Text(error != null ? 'Retry' : 'Update'),
+                  ),
+          ),
         ),
-        title: Text(title),
-        subtitle: Text(
-          subtitle,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: deploying
-            ? const SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : FilledButton.tonal(
-                onPressed: () => state.redeploy(s.account, s.deployment.type),
-                child: Text(error != null ? 'Retry' : 'Update'),
-              ),
       ),
     );
   }
 }
 
-// const _tabular = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
-
-/// Download and Upload cards (rate on top, session total below).
-/// Always laid out so the connect button doesn't jump when the VPN connects.
+/// Download and Upload cards (rate on top, session total below). Rebuilds only from the
+/// traffic listenable, so the 1 Hz sample never touches the rest of the page.
 class _TrafficRow extends StatelessWidget {
   const _TrafficRow();
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: _TrafficCard(
-                  icon: Symbols.arrow_downward_rounded,
-                  rate: state.downSpeed,
-                  total: state.totalDown,
-                ),
+    return ValueListenableBuilder<
+      ({int up, int down, int totalUp, int totalDown})
+    >(
+      valueListenable: state.traffic,
+      builder: (context, t, _) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
+          children: [
+            Expanded(
+              child: _TrafficCard(
+                icon: Symbols.arrow_downward_rounded,
+                rate: t.down,
+                total: t.totalDown,
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: _TrafficCard(
-                  icon: Symbols.arrow_upward_rounded,
-                  rate: state.upSpeed,
-                  total: state.totalUp,
-                ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _TrafficCard(
+                icon: Symbols.arrow_upward_rounded,
+                rate: t.up,
+                total: t.totalUp,
               ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -243,44 +264,38 @@ class _TrafficCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
     final scheme = theme.colorScheme;
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: roundedShape(
-        kCardRadius,
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.75),
-          width: 0.75,
-        ),
-      ),
-      color: theme.colorScheme.surfaceContainer,
-      elevation: 0,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 4,
-          children: [
-            Row(
-              spacing: 6,
-              children: [
-                Icon(icon, size: 18, weight: 600, color: muted),
-                Text(
-                  '${formatBytes(rate)}/s',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
+    final muted = scheme.onSurfaceVariant;
+    return Container(
+      decoration: glassDecoration(scheme, radius: kCardRadius),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Row(
+                spacing: 6,
+                children: [
+                  Icon(icon, size: 18, weight: 600, color: muted),
+                  Text(
+                    '${formatBytes(rate)}/s',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            Text(
-              'Total ${formatBytes(total)}',
-              // textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-            ),
-          ],
+                ],
+              ),
+              Text(
+                'Total ${formatBytes(total)}',
+                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -306,59 +321,54 @@ class _InfoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      shape: roundedShape(
-        kCardRadius,
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.75),
-          width: 0.75,
-        ),
-      ),
-      color: theme.colorScheme.surfaceContainer,
-      elevation: 0,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Container(
+        decoration: glassDecoration(scheme, radius: kCardRadius),
+        clipBehavior: Clip.antiAlias,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, size: 20, color: theme.colorScheme.onSurfaceVariant),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(title, style: theme.textTheme.titleMedium),
+                Row(
+                  children: [
+                    Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(title, style: theme.textTheme.titleMedium),
+                    ),
+                    IconButton(
+                      tooltip: 'Refresh',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 24,
+                        height: 24,
+                      ),
+                      style: IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: loading ? null : onRefresh,
+                      icon: loading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Symbols.refresh_rounded, size: 20),
+                    ),
+                  ],
                 ),
-                IconButton(
-                  tooltip: 'Refresh',
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 24,
-                    height: 24,
-                  ),
-                  style: IconButton.styleFrom(
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  onPressed: loading ? null : onRefresh,
-                  icon: loading
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Symbols.refresh_rounded, size: 20),
+                const SizedBox(height: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: children,
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: children,
-            ),
-            // Padding(
-            //   padding: const EdgeInsets.only(right: 0),
-            // ),
-          ],
+          ),
         ),
       ),
     );
@@ -425,7 +435,7 @@ class _UsageCard extends StatelessWidget {
           ),
         if (state.usageError != null)
           Padding(
-            padding: EdgeInsets.only(top: usage != null ? 8 : 0),
+            EdgeInsets.only(top: usage != null ? 8 : 0),
             child: Text(
               state.usageError!,
               style: theme.textTheme.bodySmall?.copyWith(

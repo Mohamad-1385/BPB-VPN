@@ -1,0 +1,35 @@
+import 'package:bpb/services/xray/models.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('Aether is a display brand for the existing worker mode', () {
+    expect(ConnectionMode.worker.name, 'worker');
+    expect(ConnectionMode.worker.label, 'Aether');
+    expect(ConnectionMode.worker.needsWorker, isTrue);
+    expect(ConnectionMode.worker.hasVariants, isTrue);
+  });
+
+  test('the five direct server types are direct, UDP-carrying tunnels', () {
+    const direct = [
+      ConnectionMode.shadowsocks,
+      ConnectionMode.trojan,
+      ConnectionMode.hysteria2,
+      ConnectionMode.reality,
+      ConnectionMode.wireguard,
+    ];
+    for (final mode in direct) {
+      expect(mode.isDirectServer, isTrue, reason: mode.name);
+      expect(mode.carriesUdp, isTrue, reason: mode.name);
+      expect(mode.verifiesConnection, isTrue, reason: mode.name);
+      expect(mode.needsWorker, isFalse, reason: mode.name);
+      expect(mode.hasVariants, isFalse, reason: mode.name);
+    }
+    expect(
+      ConnectionMode.values.where((m) => m.isDirectServer),
+      direct,
+    );
+    expect(ConnectionMode.worker.carriesUdp, isFalse);
+    expect(ConnectionMode.ssh.carriesUdp, isFalse);
+    expect(ConnectionMode.tor.carriesUdp, isFalse);
+  });
+}

@@ -72,21 +72,24 @@ class _StatusCardState extends State<StatusCard> {
         : (failed ? scheme.error : scheme.onSurface);
     final muted = scheme.onSurfaceVariant;
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      color: scheme.surfaceContainer,
-      elevation: 0,
-      shape: roundedShape(
-        kHeroRadius,
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.75),
-          width: 0.75,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Container(
+        // Frosted glass with a green bloom while connected; no clip so the power button's
+        // glow can spill past the edge (the Stack below doesn't clip either).
+        decoration: glassDecoration(
+          scheme,
+          radius: kHeroRadius,
+          glow: state.isConnected ? _green : null,
+          glowAlpha: 0.32,
+          glowBlur: 44,
         ),
-      ),
-      child: Stack(
-        // Let the button's shadow spill past the card edge instead of being cut off.
-        clipBehavior: Clip.none,
-        children: [
+        child: Material(
+          type: MaterialType.transparency,
+          child: Stack(
+            // Let the button's shadow spill past the card edge instead of being cut off.
+            clipBehavior: Clip.none,
+            children: [
           Padding(
             padding: const EdgeInsets.all(_pad),
             child: Column(
@@ -162,8 +165,10 @@ class _StatusCardState extends State<StatusCard> {
             height: _button + 16,
             child: const _PowerButton(),
           ),
-        ],
+          ],
+        ),
       ),
+    ),
     );
   }
 }

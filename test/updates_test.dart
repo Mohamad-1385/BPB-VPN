@@ -32,7 +32,7 @@ void main() {
 
   test('a newer release: its notes, and the APK for the first ABI it has', () async {
     final client = MockClient((req) async {
-      expect(req.url.toString(), 'https://api.github.com/repos/bia-pain-bache/BPB-VPN/releases/latest');
+      expect(req.url.toString(), 'https://api.github.com/repos/Mohamad-1385/BPB-VPN/releases/latest');
       return release('v1.1.0');
     });
     final update = await UpdateChecker(client).check(installed: '1.0.0', abis: ['riscv64', 'armeabi-v7a']);

@@ -1,5 +1,3 @@
-import 'package:bpb/services/xray/models.dart';
-
 import '../../../models/settings.dart' show ExitNode;
 import '../context.dart';
 import '../geo_assets.dart';
@@ -97,14 +95,13 @@ List<Rule> buildRoutingRules(
   rules.add(Rule(ip: bypassIps, outboundTag: 'direct', inboundTag: inboundTag));
 
   // The worker and Tor only carry TCP (the worker also DNS); refuse other UDP so apps fall
-  // back to TCP fast. Psiphon carries UDP (over its udpgw), and the chain proxy is the exit
-  // for everything, UDP included.
+  // back to TCP fast. Psiphon carries UDP (over its udpgw), the direct server types carry UDP
+  // (WireGuard / QUIC / SS), and the chain proxy is the exit for everything, UDP included.
   final tcpOnly =
       ctx.exit == ExitNode.tor ||
       (!isServerlessPacket &&
           !isServerlessDns &&
-          ctx.mode != ConnectionMode.warp &&
-          ctx.mode != ConnectionMode.masque &&
+          !ctx.mode.carriesUdp &&
           ctx.exit != ExitNode.psiphon &&
           ctx.exit != ExitNode.chain);
   if (tcpOnly) {

@@ -286,6 +286,7 @@ class Tls extends Security {
     this.pinnedPeerCertSha256,
     this.verifyPeerCertByName,
     this.certificates,
+    this.allowInsecure,
   });
 
   final String? serverName;
@@ -300,11 +301,14 @@ class Tls extends Security {
   final String? verifyPeerCertByName;
   final List<Certificate>? certificates;
 
+  /// Accept any certificate (self-signed servers); null/omitted when false.
+  final bool? allowInsecure;
+
   @override
   String get name => 'tls';
 
   @override
-  String get key => 'tlsSettings';
+  String? get key => 'tlsSettings';
 
   @override
   Map<String, dynamic> toJson() => {
@@ -316,6 +320,7 @@ class Tls extends Security {
     'echSockopt': ?echSockopt?.toJson(),
     'pinnedPeerCertSha256': ?pinnedPeerCertSha256,
     'verifyPeerCertByName': ?verifyPeerCertByName,
+    'allowInsecure': ?allowInsecure,
     if (certificates != null)
       'certificates': [for (final c in certificates!) c.toJson()],
   };

@@ -33,7 +33,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        manifestPlaceholders["applicationLabel"] = "BPB"
+        manifestPlaceholders["applicationLabel"] = "Aether"
     }
 
     signingConfigs {
@@ -52,7 +52,7 @@ android {
         debug {
             if (project.findProperty("dev") == "true") {
                 applicationIdSuffix = ".dev"
-                manifestPlaceholders["applicationLabel"] = "BPB Dev"
+                manifestPlaceholders["applicationLabel"] = "Aether Dev"
             }
         }
         release {

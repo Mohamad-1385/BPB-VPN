@@ -1,7 +1,8 @@
 /// How traffic reaches the internet.
 enum ConnectionMode {
-  /// VLESS over WebSocket + TLS through the worker; see [ConnectionVariant].
-  worker('VLESS'),
+  /// Aether's own route: VLESS over WebSocket + TLS through the worker (the product name is
+  /// the display brand; the protocol badge still says what it is). See [ConnectionVariant].
+  worker('Aether'),
 
   /// WireGuard to Cloudflare WARP (no worker); see [ConnectionVariant].
   warp('WARP'),
@@ -20,16 +21,56 @@ enum ConnectionMode {
   serverless('Serverless'),
 
   /// SSH tunnel exposed to Xray as a local SOCKS5 proxy.
-  ssh('SSH');
+  ssh('SSH'),
+
+  /// A direct Shadowsocks server (ShadowsocksSettings).
+  shadowsocks('Shadowsocks'),
+
+  /// A direct Trojan server over TLS (TrojanSettings).
+  trojan('Trojan'),
+
+  /// A direct Hysteria 2 server over QUIC (Hysteria2Settings).
+  hysteria2('Hysteria 2'),
+
+  /// A direct VLESS + REALITY server (RealitySettings).
+  reality('VLESS Reality'),
+
+  /// A direct WireGuard server (WireGuardSettings).
+  wireguard('WireGuard');
 
   final String label;
   const ConnectionMode(this.label);
 
   bool get isWarp => this == warp;
 
+  /// A user-configured server dialed directly, without a worker or a local helper process.
+  bool get isDirectServer =>
+      this == shadowsocks ||
+      this == trojan ||
+      this == hysteria2 ||
+      this == reality ||
+      this == wireguard;
+
+  /// Whether the tunnel carries UDP (so UDP traffic isn't refused and UDP chains can exit):
+  /// the worker and SSH are TCP only, Tor too; Psiphon carries UDP over udpgw.
+  bool get carriesUdp => switch (this) {
+    warp ||
+    masque ||
+    shadowsocks ||
+    trojan ||
+    hysteria2 ||
+    reality ||
+    wireguard => true,
+    worker || ssh || psiphon || tor || serverless => false,
+  };
+
   /// Modes whose running connection is checked before it is reported as connected.
   bool get verifiesConnection =>
-      this == worker || this == warp || this == masque || this == ssh;
+      this == worker ||
+      this == warp ||
+      this == masque ||
+      this == ssh ||
+      isDirectServer;
 
   /// Modes that connect through the deployed worker.
   bool get needsWorker => this == worker;

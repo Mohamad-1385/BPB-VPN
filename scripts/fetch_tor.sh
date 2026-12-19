@@ -28,7 +28,8 @@ trap 'rm -rf "$TMP"' EXIT
 for arch in aarch64 armv7 x86_64; do
   file="tor-expert-bundle-android-$arch-$VERSION.tar.gz"
   echo "fetching $file"
-  curl -fsSL -o "$TMP/$file" "$BASE/$file"
+  # CI IPs are rate-limited often; retry hard before failing the build.
+  curl -fsSL --retry 10 --retry-delay 5 --retry-all-errors -o "$TMP/$file" "$BASE/$file"
   echo "${SHA[$arch]}  $TMP/$file" | sha256sum -c --quiet -
   mkdir -p "$TMP/$arch" "$JNI/${ABI[$arch]}"
   tar -xzf "$TMP/$file" -C "$TMP/$arch"
