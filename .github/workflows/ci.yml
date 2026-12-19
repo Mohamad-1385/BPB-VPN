@@ -60,6 +60,6 @@ jobs:
           status=$?
           cat test.log
           if [ $status -ne 0 ]; then
-            grep -E "FAILED|Expected:|Actual:|Which:|Exception|Error:" test.log | head -60 | sed 's/^/::error::/' || true
+            grep -E "FAILED|\[E\]|Expected:|Actual:|Which:|Exception|Error:|Reason:" test.log | head -80 | sed 's/^/::error::/' || true
           fi
           exit $status

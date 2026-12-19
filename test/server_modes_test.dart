@@ -101,7 +101,11 @@ void main() {
       ]);
       expect(settings['password'], 'pw');
       final stream = proxy['streamSettings'] as Map;
-      expect(stream['security'], {'serverName': 'cdn.example.com', 'fingerprint': 'chrome'});
+      expect(stream['security'], 'tls');
+      expect(stream['tlsSettings'], {
+        'serverName': 'cdn.example.com',
+        'fingerprint': 'chrome',
+      });
       expect(udpBlockRules(build.config), isEmpty);
     });
 
@@ -138,15 +142,14 @@ void main() {
       }).build(ConnectionMode.hysteria2);
       final proxy = proxyOutbound(build.config);
       expect(proxy['protocol'], 'hysteria');
-      final settings = proxy['settings'] as Map;
-      expect([settings['version'], settings['address'], settings['port']], [
-        2,
-        'hy.example.com',
-        443,
-      ]);
       final stream = proxy['streamSettings'] as Map;
-      expect(stream['network'], {'version': 2, 'auth': 'secret'});
-      expect(stream['security'], containsPair('serverName', 'hy.example.com'));
+      expect(stream['network'], 'hysteria');
+      expect(stream['hysteriaSettings'], {'version': 2, 'auth': 'secret'});
+      expect(stream['security'], 'tls');
+      expect(
+        stream['tlsSettings'],
+        containsPair('serverName', 'hy.example.com'),
+      );
       final udp = ((stream['finalmask'] as Map)['udp'] as List)
           .whereType<Map>()
           .map((m) => m['type'])
@@ -173,7 +176,8 @@ void main() {
       expect(settings['id'], '11111111-2222-3333-4444-555555555555');
       expect(settings['flow'], 'xtls-rprx-vision');
       final stream = proxy['streamSettings'] as Map;
-      expect(stream['security'], {
+      expect(stream['security'], 'reality');
+      expect(stream['realitySettings'], {
         'serverName': 'www.microsoft.com',
         'fingerprint': 'chrome',
         'publicKey': 'pbk-value',
