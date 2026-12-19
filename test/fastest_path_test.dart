@@ -34,6 +34,8 @@ void main() {
     state.setExitLocation('');
     expect(state.device.exitRegion, '');
     expect(state.exitNode, ExitNode.psiphon);
+    // Let init's unawaited refreshes finish before the teardown disposes the state.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
   });
 
   test('connectFastest switches to the best-measured type and clears the pins', () async {
@@ -47,6 +49,7 @@ void main() {
 
     expect(state.mode, ConnectionMode.tor);
     expect(state.device.exitRegion, '');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
   });
 
   test('connectFastest keeps the current type when nothing was measured yet', () async {
@@ -56,5 +59,6 @@ void main() {
     await state.connectFastest();
 
     expect(state.mode, ConnectionMode.serverless);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
   });
 }
