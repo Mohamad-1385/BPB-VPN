@@ -424,7 +424,7 @@ void main() {
     expect(burst['pingConfig'], {
       'destination': XrayConfigBuilder.probeUrl,
       'connectivity': XrayConfigBuilder.connectivityUrl,
-      'interval': '60s',
+      'interval': '30s',
       'sampling': 3,
       'timeout': '5s',
     });
