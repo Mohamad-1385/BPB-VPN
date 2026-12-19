@@ -32,7 +32,8 @@ class GeoCountry {
     if (bytes.length < 6 || _u32(bytes, 0) != 0x47454f34 /* GEO4 */) {
       throw const FormatException('geo table: bad header');
     }
-    final count = bytes[4] << 8 | bytes[5];
+    // The count is little-endian (see the writer: struct '<H').
+    final count = bytes[4] | bytes[5] << 8;
     var offset = 6;
     final codes = <String>[];
     for (var i = 0; i < count; i++) {
