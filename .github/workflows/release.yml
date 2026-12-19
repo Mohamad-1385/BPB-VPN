@@ -72,7 +72,7 @@ jobs:
         run: |
           if ! bash scripts/build_core.sh > core-build.log 2>&1; then
             echo "::error::BPB core build failed (log tail):"
-            tail -n 12 core-build.log | sed 's/^/::error::/'
+            grep -v 'go: downloading' core-build.log | tail -n 12 | sed 's/^/::error::/'
             exit 1
           fi
           tail -n 5 core-build.log
