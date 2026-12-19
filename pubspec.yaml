@@ -34,6 +34,8 @@ flutter:
     - worker/worker.min.js
     # Shown in Settings → About → License.
     - LICENSE
+    # The Aether shield logo (launcher icon source, home header).
+    - assets/images/aether_logo.png
     # The status bar icon (android/…/drawable-*/ic_stat_vpn.png), for the home page title;
     # the 1.5x–4.0x folders hold the denser copies.
     - assets/icons/ic_stat_vpn.png

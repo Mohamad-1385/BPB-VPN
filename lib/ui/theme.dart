@@ -63,10 +63,12 @@ BoxDecoration glassDecoration(
       end: Alignment.bottomRight,
       colors: dark
           ? const [
-              Color(0x1FFFFFFF), // 10% white
+              Color(0x2EFFFFFF), // 18% white — the lit top edge
+              Color(0x14FFFFFF), // 8% white
               Color(0x09FFFFFF), // 3.5% white
             ]
           : const [
+              Color(0xF2FFFFFF), // 95% white — the lit top edge
               Color(0xD9FFFFFF), // 85% white
               Color(0x8CFFFFFF), // 55% white
             ],
@@ -185,13 +187,9 @@ class AetherMark extends StatelessWidget {
     return Container(
       width: size,
       height: size,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(size * 0.33),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [scheme.primary, scheme.tertiary],
-        ),
         boxShadow: [
           BoxShadow(
             color: scheme.primary.withValues(alpha: 0.45),
@@ -201,14 +199,22 @@ class AetherMark extends StatelessWidget {
           ),
         ],
       ),
-      alignment: Alignment.center,
-      child: Text(
-        'A',
-        style: TextStyle(
-          color: scheme.onPrimary,
-          fontSize: size * 0.56,
-          fontWeight: FontWeight.w800,
-          height: 1,
+      child: Image.asset(
+        'assets/images/aether_logo.png',
+        fit: BoxFit.cover,
+        // The bundled shield; falls back to the letter if the asset is missing.
+        errorBuilder: (_, _, _) => Container(
+          alignment: Alignment.center,
+          color: scheme.primary,
+          child: Text(
+            'A',
+            style: TextStyle(
+              color: scheme.onPrimary,
+              fontSize: size * 0.56,
+              fontWeight: FontWeight.w800,
+              height: 1,
+            ),
+          ),
         ),
       ),
     );

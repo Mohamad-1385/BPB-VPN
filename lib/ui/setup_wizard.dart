@@ -170,7 +170,16 @@ class _StepLayout extends StatelessWidget {
   final String title;
   final List<Widget> children;
   final List<Widget> buttons;
-  const _StepLayout({required this.icon, required this.title, required this.children, required this.buttons});
+
+  /// Rendered instead of [icon] when set — the welcome step shows the app mark.
+  final Widget? mark;
+  const _StepLayout({
+    required this.icon,
+    required this.title,
+    required this.children,
+    required this.buttons,
+    this.mark,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -183,7 +192,11 @@ class _StepLayout extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, size: 40, color: theme.colorScheme.primary),
+                if (mark != null) ...[
+                  mark!,
+                  const SizedBox(height: 4),
+                ] else
+                  Icon(icon, size: 40, color: theme.colorScheme.primary),
                 const SizedBox(height: 16),
                 Text(title, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 12),
@@ -283,6 +296,7 @@ class _AccountStep extends StatelessWidget {
     }
     return _StepLayout(
       icon: Symbols.cloud_rounded,
+      mark: const AetherMark(size: 56),
       title: 'Welcome to Aether',
       buttons: [
         Expanded(
