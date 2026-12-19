@@ -75,6 +75,21 @@ class ChipMenu<T> extends StatelessWidget {
               width: 170,
               child: Row(
                 children: [
+                  if (v == selected) ...[
+                    Container(
+                      width: 3,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [scheme.primary, scheme.tertiary],
+                        ),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   Expanded(
                     child: switch (subtitleBadges?.call(v)) {
                       final tags? when tags.isNotEmpty => Padding(
@@ -100,7 +115,12 @@ class ChipMenu<T> extends StatelessWidget {
       ],
       builder: (context, controller, _) => Material(
         color: scheme.surfaceContainerHighest,
-        shape: const StadiumBorder(),
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: scheme.primary.withValues(alpha: 0.35),
+            width: 1.1,
+          ),
+        ),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: enabled ? () => controller.isOpen ? controller.close() : controller.open() : null,
@@ -109,7 +129,13 @@ class ChipMenu<T> extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(label(selected), style: theme.textTheme.labelLarge),
+                Text(
+                  label(selected),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 for (final (i, tag) in selectedBadges.indexed) ...[
                   SizedBox(width: i == 0 ? 6 : 4),
                   badge(context, tag),

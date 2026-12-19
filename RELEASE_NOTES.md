@@ -1,52 +1,43 @@
-# ✨ Aether 1.5.0 — the super update
+# ✨ Aether 1.6.0 — new engines, new look
 
-Every core and engine is current, the VLESS connection gained a pre-connect **Location**
-picker, one tap picks the **Fastest** path, and a brand-new transport — **XDRIVE**, VLESS
-over Google Drive — joins the connection types.
+Two new connection types ride a brand-new **sing-box** engine, WARP's handshake is
+fixed for everyone, Location now works on every type, and the whole app got a
+graphical pass — a new shield logo, deeper glass and polished menus.
 
-## 🧠 Cores at their latest commits
+## 🆕 TUIC and AnyTLS — two new connection types
 
-- **Xray-core** at the latest release, **v26.11.9**: the XDRIVE transport, VLESS
-  multiplexing (`settings.multiplex`) and `xray vlessenc` encryption.
-- **Psiphon** exit updated to the December 16 build.
-- Tor (lyrebird) and the Geo data (geoip / geosite) keep auto-discovering the newest
-  versions at build time; the Cloudflare worker is already at the latest upstream.
-- The build scripts now resolve their pinned commit with `go get` before compiling, so
-  the pins can never drift from the real revision.
+- **TUIC** (QUIC, UDP-capable, UUID + password, congestion control and UDP relay
+  mode) and **AnyTLS** (TLS with pooling, password auth) join the type list with
+  full settings forms, badges and home shortcuts.
+- They run on a new **sing-box** helper inside the app's core: sing-box dials the
+  server from a local SOCKS inbound and Xray keeps doing what it always did — TUN,
+  routing, DNS, per-app VPN, chain proxies and exits all work unchanged.
+- Like every other direct type, their credentials are private device data: they
+  never appear in exported files.
 
-## 📍 Location before you connect
+## 🔧 WARP connects again
 
-The connection card now has a **Location** row on every type. Pick a country and the
-type switches to the region-capable exit (Psiphon) pinned to that country; *Fastest*
-leaves the exit free. It replaces the old Region row and works for VLESS, Aether,
-direct servers and the rest.
+WARP now sends the account's **reserved bytes** (from its `client_id`) in the
+handshake — the classic "connects forever" failure was Cloudflare rejecting zero
+reserved bytes. Existing registrations pick the fix up automatically.
 
-## ⚡ Fastest — one tap, best path
+## 📍 Location on every type
 
-A **Fastest** button on the connection card measures every type you use (each ping is
-remembered), then switches to the best-measured one with no pinned exit or region and
-connects — or re-routes the running session to it. Connections now also measure their
-ping automatically the moment they come up.
+The **Location** row is settable on all connection types and never switches your
+type: the country is a stored preference, region-capable exits (Psiphon) honour it
+when they run, and the row always shows your choice. Psiphon's country list grew
+to its full built-in set — **49 countries**.
 
-## 🚀 Faster dialing
+## 🎨 Graphical redesign
 
-- VLESS uses **TCP Fast Open** by default and re-tests its speed every **30 s**
-  instead of 60 s.
-- Pings, speed intervals and the connection verification path were tightened across
-  the board (Cloudflare `generate_204` probes, three-sample balancers).
+- A new professional **Aether shield** — aurora ribbons in glass — as the launcher
+  icon on every density and in the app header and setup wizard.
+- **Glass with real depth**: a lit-from-top wash on every card, gradient accent
+  bars on all section headers, and menus whose trigger chip and selected row carry
+  the Aether gradient.
+- Setup wizard welcome shows the new mark.
 
-## 📦 XDRIVE — VLESS over Google Drive
+## 📦 Also in this release
 
-A new direct type: your VLESS stream is carried through a Google Drive folder both
-ends share — no public IP needed on the server. Configure it from the home card
-(**Server → Set up**):
-
-- a real Google front address the transport dials on 443,
-- the VLESS UUID and the **encryption** half of an `xray vlessenc` pair
-  (the server holds the matching `decryption`),
-- the Drive folder id and a Google Cloud OAuth client id / secret / refresh token,
-- carrier **h2** (TCP) or **h3** (QUIC) under a Google SNI (default `www.google.com`).
-
-XDRIVE uses VLESS multiplexing at 128 streams, carries UDP, verifies the tunnel like
-the other direct types, and its credentials never leave the device (exports strip
-them, like every other server type).
+- The connection type list, badges and server shortcuts know TUIC and AnyTLS.
+- Settings → Server connections lists both new types with their own tiles.
