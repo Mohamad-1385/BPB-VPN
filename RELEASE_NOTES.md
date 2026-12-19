@@ -1,4 +1,51 @@
-# ✨ Aether 1.7.0 — Realtime Sub & DNS Path
+# ✨ Aether 1.8.0 — Auto & Premium, Location that lands
+
+Four new press-connect connection types, a Location picker that finally takes
+you where you click, and Psiphon that never hangs on a region without servers.
+
+## 🚀 Four new types — just press Connect
+
+- **Aether Auto** (the new default on a fresh install): connects through your
+  subscription the moment you tap Connect — and if the subscription can't be
+  reached at all, it falls back to Psiphon automatically. Always connects.
+- **Aether Premium**: your subscription's **top-8 fastest servers** ride
+  Xray's **least-ping balancer** — when one dies the next takes over on its
+  own — with the encrypted-DNS engine and a new **path guard** watching every
+  server's health (a dead pool triggers an automatic reconnect).
+- **Aether Instant**: no ping sweep on connect — the cached pick goes out
+  immediately while the ranking refreshes in the background.
+- **Aether Free**: a pool of share links baked into the app — no URL, no
+  fetch, no account.
+
+All four need zero configuration: pick the type, press Connect.
+
+## 📍 Location actually lands where you pick
+
+- The app now ships a bundled GeoIP table (49 menu countries): every server in
+  the pool is matched to its country, and **subscription types ping only the
+  servers in the country you chose** — pick Germany and the connection (and
+  the My-IP check) really is in Germany.
+- The Location menu shows **only countries your subscription actually has**.
+- Free / Instant picks the fastest server inside the chosen country too.
+
+## 🌍 Psiphon: every region connects
+
+- The Psiphon Location menu is built from Psiphon's **live server list** (the
+  same list the core downloads), so it only offers regions that exist — with
+  a known-good fallback set when offline.
+- If the chosen region has no server available, Psiphon **falls back to the
+  fastest one after 12 seconds** instead of hanging forever.
+
+## 🧪 Under the hood
+
+- New `core/pathguard` Go engine: TCP health-probes the pool on
+  `127.0.0.1:1055` and serves its state; a supervisor in the app polls it
+  while connected and reconnects when the whole pool stops answering.
+- CI now compiles and tests the path guard alongside the DNS engine on every
+  push.
+
+
+## 📜 Earlier: Aether 1.7.0 — Realtime Sub & DNS Path
 
 Two subscription-powered connection types: the app now keeps a live server list,
 picks the fastest one on every connect, and a brand-new local engine carries your
