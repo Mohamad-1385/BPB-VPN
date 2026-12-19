@@ -596,7 +596,7 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
                                     (value ?? '').trim().isEmpty) {
                                   return 'Required';
                                 }
-                                return field.validate?.call(value);
+                                return field.validate?.call(value ?? '');
                               },
                             ),
                         ],

@@ -38,7 +38,7 @@ String? _serverAddress(XrayContext ctx) => switch (ctx.mode) {
   ConnectionMode.hysteria2 => ctx.profile.hysteria2.server.trim(),
   ConnectionMode.reality => ctx.profile.reality.server.trim(),
   ConnectionMode.wireguard => ctx.profile.wireguard.server.trim(),
-  _ => null,
+  _ => '',
 }.emptyToNull;
 
 extension on String {
@@ -176,7 +176,7 @@ outbound.WireGuard _wireguard(XrayContext ctx, String s) {
     peers: [
       outbound.Peer(
         endpoint:
-            '${s.contains(':') ? '[$s]' : '$s'}:${cfg.port}',
+            '${s.contains(':') ? '[$s]' : s}:${cfg.port}',
         publicKey: cfg.publicKey,
         preSharedKey: cfg.presharedKey.isEmpty ? null : cfg.presharedKey,
         keepAlive: cfg.keepAlive <= 0 ? null : cfg.keepAlive,

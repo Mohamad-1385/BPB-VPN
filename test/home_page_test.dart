@@ -1,4 +1,5 @@
 import 'package:bpb/models/settings.dart';
+import 'package:bpb/services/xray/models.dart';
 import 'package:bpb/state/app_state.dart';
 import 'package:bpb/ui/home_page.dart';
 import 'package:flutter/material.dart';

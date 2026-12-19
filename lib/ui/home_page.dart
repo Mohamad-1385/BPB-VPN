@@ -435,7 +435,7 @@ class _UsageCard extends StatelessWidget {
           ),
         if (state.usageError != null)
           Padding(
-            EdgeInsets.only(top: usage != null ? 8 : 0),
+            padding: EdgeInsets.only(top: usage != null ? 8 : 0),
             child: Text(
               state.usageError!,
               style: theme.textTheme.bodySmall?.copyWith(
