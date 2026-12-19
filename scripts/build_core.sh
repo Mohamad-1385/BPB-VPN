@@ -5,15 +5,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/../core"
 
-export GOFLAGS=-mod=mod
-# Build the exact commit: drop the requirement and let go get compute the correct
-# pseudo-version for this revision (a stale hand-written one would block the graph).
-go mod edit -droprequire=github.com/xtls/xray-core
-go get github.com/xtls/xray-core@8822721443495f2e03a5eb468924d522b87d6b7d
-# A new graph means new transitive sums; complete them before the readonly build.
-go mod tidy
-export GOFLAGS=
-
 export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Set ANDROID_HOME to the Android SDK}}"
 export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)}"
 OUT=../android/app/libs/core.aar

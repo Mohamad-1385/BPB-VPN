@@ -6,8 +6,8 @@ over Google Drive — joins the connection types.
 
 ## 🧠 Cores at their latest commits
 
-- **Xray-core** updated to the December 16 build (past the v26.11.9 release): the new
-  VLESS multiplex key names, XDRIVE transport and the latest protocol fixes.
+- **Xray-core** at the latest release, **v26.11.9**: the XDRIVE transport, VLESS
+  multiplexing (`settings.multiplex`) and `xray vlessenc` encryption.
 - **Psiphon** exit updated to the December 16 build.
 - Tor (lyrebird) and the Geo data (geoip / geosite) keep auto-discovering the newest
   versions at build time; the Cloudflare worker is already at the latest upstream.

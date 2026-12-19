@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/quic-go/quic-go v0.65.0
-	github.com/xtls/xray-core v1.260327.1-0.20261216235140-882272144349
+	github.com/xtls/xray-core v1.260327.1-0.20261109052709-676eaf66f8f0
 	golang.org/x/crypto v0.58.0
 	golang.org/x/mobile v0.0.0-20260908204917-8b95e45f8d3e
 	golang.org/x/net v0.62.0
