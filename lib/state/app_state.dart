@@ -402,8 +402,10 @@ class AppState extends ChangeNotifier {
         .updated('vless', null);
     device = DeviceSettings.fromJson(_decodeMap(_prefs.getString(_kDevice)));
     // The Location menu's working options (best-effort; the full menu shows
-    // until these land).
-    unawaited(_refreshSubRegions(profile.realtime.links));
+    // until these land). Read `_stored`, not [profile]: touching the getter
+    // this early caches a profile built before the Cloudflare accounts load —
+    // and with them the selected deployment's VLESS settings.
+    unawaited(_refreshSubRegions(_stored.realtime.links));
     unawaited(_refreshPsiphonRegions());
     if (_prefs.containsKey('configOverrides')) {
       await _prefs.remove('configOverrides');
