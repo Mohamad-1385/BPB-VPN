@@ -39,21 +39,30 @@ enum ConnectionMode {
   wireguard('WireGuard'),
 
   /// A direct VLESS stream carried over Google Drive file storage (the XDRIVE transport).
-  xdrive('XDRIVE');
+  xdrive('XDRIVE'),
+
+  /// A direct TUIC server over QUIC, run through the app's sing-box helper (TuicSettings).
+  tuic('TUIC'),
+
+  /// A direct AnyTLS server, run through the app's sing-box helper (AnytlSettings).
+  anytls('AnyTLS');
 
   final String label;
   const ConnectionMode(this.label);
 
   bool get isWarp => this == warp;
 
-  /// A user-configured server dialed directly, without a worker or a local helper process.
+  /// A user-configured server dialed directly, without a worker (TUIC / AnyTLS dial through
+  /// the app's local sing-box helper; the rest are Xray outbounds).
   bool get isDirectServer =>
       this == shadowsocks ||
       this == trojan ||
       this == hysteria2 ||
       this == reality ||
       this == wireguard ||
-      this == xdrive;
+      this == xdrive ||
+      this == tuic ||
+      this == anytls;
 
   /// Whether the tunnel carries UDP (so UDP traffic isn't refused and UDP chains can exit):
   /// the worker and SSH are TCP only, Tor too; Psiphon carries UDP over udpgw.
@@ -65,8 +74,9 @@ enum ConnectionMode {
     hysteria2 ||
     reality ||
     wireguard ||
-    xdrive => true,
-    worker || ssh || psiphon || tor || serverless => false,
+    xdrive ||
+    tuic => true,
+    worker || ssh || psiphon || tor || serverless || anytls => false,
   };
 
   /// Modes whose running connection is checked before it is reported as connected.

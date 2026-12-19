@@ -17,10 +17,11 @@ void main() {
       ConnectionMode.reality,
       ConnectionMode.wireguard,
       ConnectionMode.xdrive,
+      ConnectionMode.tuic,
+      ConnectionMode.anytls,
     ];
     for (final mode in direct) {
       expect(mode.isDirectServer, isTrue, reason: mode.name);
-      expect(mode.carriesUdp, isTrue, reason: mode.name);
       expect(mode.verifiesConnection, isTrue, reason: mode.name);
       expect(mode.needsWorker, isFalse, reason: mode.name);
       expect(mode.hasVariants, isFalse, reason: mode.name);
@@ -29,6 +30,20 @@ void main() {
       ConnectionMode.values.where((m) => m.isDirectServer),
       direct,
     );
+    // AnyTLS is the one direct type without UDP: its outbound is TLS only.
+    const udp = [
+      ConnectionMode.shadowsocks,
+      ConnectionMode.trojan,
+      ConnectionMode.hysteria2,
+      ConnectionMode.reality,
+      ConnectionMode.wireguard,
+      ConnectionMode.xdrive,
+      ConnectionMode.tuic,
+    ];
+    for (final mode in udp) {
+      expect(mode.carriesUdp, isTrue, reason: mode.name);
+    }
+    expect(ConnectionMode.anytls.carriesUdp, isFalse);
     expect(ConnectionMode.worker.carriesUdp, isFalse);
     expect(ConnectionMode.ssh.carriesUdp, isFalse);
     expect(ConnectionMode.tor.carriesUdp, isFalse);

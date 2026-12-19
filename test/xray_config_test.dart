@@ -90,6 +90,8 @@ void main() {
       ConnectionMode.reality,
       ConnectionMode.wireguard,
       ConnectionMode.xdrive,
+      ConnectionMode.tuic,
+      ConnectionMode.anytls,
     ]);
   });
 

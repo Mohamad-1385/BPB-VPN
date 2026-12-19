@@ -20,6 +20,7 @@ import '../services/mitm_ca.dart';
 import '../services/cloudflare_client.dart';
 import '../services/my_ip.dart';
 import '../services/net_errors.dart';
+import '../services/singbox/config.dart';
 import '../services/tor_bridges.dart';
 import '../services/updates.dart';
 import '../services/vpn_channel.dart';
@@ -213,6 +214,8 @@ class AppState extends ChangeNotifier {
       ConnectionMode.masque,
       ConnectionMode.warp,
       ConnectionMode.hysteria2,
+      ConnectionMode.tuic,
+      ConnectionMode.anytls,
       ConnectionMode.reality,
       ConnectionMode.trojan,
       ConnectionMode.shadowsocks,
@@ -229,6 +232,8 @@ class AppState extends ChangeNotifier {
         ConnectionMode.masque => profile.masque.account != null,
         ConnectionMode.ssh => profile.ssh.isConfigured,
         ConnectionMode.hysteria2 => profile.hysteria2.isConfigured,
+        ConnectionMode.tuic => profile.tuic.isConfigured,
+        ConnectionMode.anytls => profile.anytls.isConfigured,
         ConnectionMode.reality => profile.reality.isConfigured,
         ConnectionMode.trojan => profile.trojan.isConfigured,
         ConnectionMode.shadowsocks => profile.shadowsocks.isConfigured,
@@ -766,6 +771,10 @@ class AppState extends ChangeNotifier {
           : null,
       sshConfig: mode == ConnectionMode.ssh
           ? jsonEncode(profile.ssh.toJson())
+          : null,
+      singboxConfig:
+          mode == ConnectionMode.tuic || mode == ConnectionMode.anytls
+          ? jsonEncode(singboxConfigFor(mode, profile))
           : null,
       browserDialer:
           mode == ConnectionMode.worker &&

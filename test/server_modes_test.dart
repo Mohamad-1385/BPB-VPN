@@ -1,4 +1,5 @@
 import 'package:bpb/models/settings.dart';
+import 'package:bpb/services/singbox/config.dart';
 import 'package:bpb/services/xray/models.dart';
 import 'package:bpb/services/xray/xray_config_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -271,6 +272,122 @@ void main() {
     test('the worker type still refuses UDP; the direct types do not', () async {
       final workerBuild = await builder({}).build(ConnectionMode.worker);
       expect(udpBlockRules(workerBuild.config), isNotEmpty);
+    });
+  });
+
+  group('TUIC and AnyTLS (sing-box helper)', () {
+    test('settings read sparsely, round-trip and never export', () {
+      const p = Profile();
+      expect(p.tuic.isConfigured, isFalse);
+      expect(p.anytls.isConfigured, isFalse);
+      expect(p.toSparseJson().containsKey('tuic'), isFalse);
+
+      final q = Profile.fromJson(const Profile().toJson())
+          .updated('tuic.server', 'tuic.example.com')
+          .updated('tuic.uuid', '11111111-2222-4333-8444-555555555555')
+          .updated('tuic.password', 'pw')
+          .updated('anytls.server', 'atls.example.com')
+          .updated('anytls.password', 'pw2');
+      expect(q.tuic.isConfigured, isTrue);
+      expect(q.anytls.isConfigured, isTrue);
+      expect(Profile.fromJson(q.toJson()).tuic.server, 'tuic.example.com');
+      // Private like the other direct types: out of exported files.
+      expect(q.toExportJson().containsKey('tuic'), isFalse);
+      expect(q.toExportJson().containsKey('anytls'), isFalse);
+      expect(
+        q.keepingPrivate(Profile.fromJson(q.toExportJson())).tuic.password,
+        'pw',
+      );
+    });
+
+    test('the sing-box config is a local SOCKS inbound plus the TUIC outbound', () {
+      final profile = Profile.fromJson(const Profile().toJson())
+          .updated('tuic.server', 'tuic.example.com')
+          .updated('tuic.port', 8443)
+          .updated('tuic.uuid', 'uuid-1')
+          .updated('tuic.password', 'pw')
+          .updated('tuic.sni', 'cdn.example.com');
+      final config = singboxConfigFor(ConnectionMode.tuic, profile);
+      final inbound = (config['inbounds'] as List).single as Map;
+      expect(inbound['type'], 'socks');
+      expect(inbound['listen'], '127.0.0.1');
+      expect(inbound['listen_port'], 1086);
+      expect(inbound['udp'], isTrue);
+      final outbound = (config['outbounds'] as List).single as Map;
+      expect(outbound['type'], 'tuic');
+      expect(outbound['server'], 'tuic.example.com');
+      expect(outbound['server_port'], 8443);
+      expect(outbound['uuid'], 'uuid-1');
+      expect(outbound['password'], 'pw');
+      final tls = outbound['tls'] as Map;
+      expect(tls['server_name'], 'cdn.example.com');
+      expect(tls['alpn'], ['h3']);
+      expect((config['route'] as Map)['final'], 'server');
+    });
+
+    test('AnyTLS: password auth and no UDP on the inbound', () {
+      final profile = Profile.fromJson(const Profile().toJson())
+          .updated('anytls.server', 'at.example.com')
+          .updated('anytls.password', 'pw');
+      final config = singboxConfigFor(ConnectionMode.anytls, profile);
+      final inbound = (config['inbounds'] as List).single as Map;
+      expect(inbound['udp'], isFalse);
+      final outbound = (config['outbounds'] as List).single as Map;
+      expect(outbound['type'], 'anytls');
+      expect(outbound['password'], 'pw');
+      // Empty SNI falls back to the server address.
+      expect((outbound['tls'] as Map)['server_name'], 'at.example.com');
+    });
+
+    test('the Xray side dials the local sing-box SOCKS', () async {
+      final tuicBuild = await builder({
+        'tuic': {
+          'server': 'tuic.example.com',
+          'port': 8443,
+          'uuid': 'u',
+          'password': 'p',
+        },
+      }).build(ConnectionMode.tuic);
+      final proxy = proxyOutbound(tuicBuild.config);
+      expect(proxy['protocol'], 'socks');
+      final settings = proxy['settings'] as Map;
+      expect(settings['address'], '127.0.0.1');
+      expect(settings['port'], 1086);
+      // TUIC carries UDP: no UDP block rule.
+      expect(udpBlockRules(tuicBuild.config), isEmpty);
+
+      final anytlsBuild = await builder({
+        'anytls': {'server': 'at.example.com', 'password': 'p'},
+      }).build(ConnectionMode.anytls);
+      expect(
+        proxyOutbound(anytlsBuild.config)['protocol'],
+        'socks',
+      );
+      // AnyTLS is TCP only: UDP is refused.
+      expect(udpBlockRules(anytlsBuild.config), isNotEmpty);
+    });
+
+    test('an unconfigured TUIC / AnyTLS fails with a configure hint', () {
+      expect(
+        () => builder({}).build(ConnectionMode.tuic),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('Configure a TUIC server'),
+          ),
+        ),
+      );
+      expect(
+        () => builder({}).build(ConnectionMode.anytls),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('Configure an AnyTLS server'),
+          ),
+        ),
+      );
     });
   });
 }

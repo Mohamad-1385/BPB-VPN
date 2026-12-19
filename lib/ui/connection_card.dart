@@ -35,7 +35,9 @@ class ConnectionCard extends StatelessWidget {
       ConnectionMode.hysteria2 ||
       ConnectionMode.reality ||
       ConnectionMode.wireguard ||
-      ConnectionMode.xdrive => const ['TCP', 'UDP'],
+      ConnectionMode.xdrive ||
+      ConnectionMode.tuic => const ['TCP', 'UDP'],
+      ConnectionMode.anytls => const ['TCP'],
       _ => const [],
     },
     ExitNode.chain =>
@@ -269,6 +271,8 @@ class _ServerShortcut extends StatelessWidget {
         profile.wireguard.port,
       ),
       ConnectionMode.xdrive => (profile.xdrive.server, profile.xdrive.port),
+      ConnectionMode.tuic => (profile.tuic.server, profile.tuic.port),
+      ConnectionMode.anytls => (profile.anytls.server, profile.anytls.port),
       _ => ('', 0),
     };
     return server.trim().isEmpty ? 'Set up' : '${server.trim()}:$port';
@@ -314,6 +318,8 @@ class _TypeSelector extends StatelessWidget {
     ConnectionMode.reality => 'Reality',
     ConnectionMode.wireguard => 'UDP',
     ConnectionMode.xdrive => 'XDRIVE',
+    ConnectionMode.tuic => 'TUIC',
+    ConnectionMode.anytls => 'AnyTLS',
   };
 
   @override

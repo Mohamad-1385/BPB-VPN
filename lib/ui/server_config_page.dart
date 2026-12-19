@@ -60,6 +60,8 @@ String _section(ConnectionMode mode) => switch (mode) {
   ConnectionMode.reality => 'reality',
   ConnectionMode.wireguard => 'wireguard',
   ConnectionMode.xdrive => 'xdrive',
+  ConnectionMode.tuic => 'tuic',
+  ConnectionMode.anytls => 'anytls',
   _ => throw StateError('Not a direct server type: ${mode.name}'),
 };
 
@@ -247,6 +249,49 @@ List<_Field> _fields(ConnectionMode mode) => switch (mode) {
     _Field('sni', 'TLS SNI', helper: 'Defaults to www.google.com.'),
     _Field('network', 'Carrier', options: ['h2', 'h3']),
   ],
+  ConnectionMode.tuic => const [
+    _Field('server', 'Server address', required: true),
+    _Field(
+      'port',
+      'Port',
+      required: true,
+      keyboard: TextInputType.number,
+      validate: _port,
+    ),
+    _Field('uuid', 'UUID', secret: true, required: true),
+    _Field('password', 'Password', secret: true, required: true),
+    _Field(
+      'sni',
+      'SNI / server name',
+      helper: 'Empty uses the server address.',
+    ),
+    _Field(
+      'congestion',
+      'Congestion control',
+      options: ['bbr', 'cubic', 'newreno'],
+    ),
+    _Field(
+      'udpRelayMode',
+      'UDP relay mode',
+      options: ['native', 'quic'],
+    ),
+  ],
+  ConnectionMode.anytls => const [
+    _Field('server', 'Server address', required: true),
+    _Field(
+      'port',
+      'Port',
+      required: true,
+      keyboard: TextInputType.number,
+      validate: _port,
+    ),
+    _Field('password', 'Password', secret: true, required: true),
+    _Field(
+      'sni',
+      'SNI / server name',
+      helper: 'Empty uses the server address.',
+    ),
+  ],
   _ => const <_Field>[],
 };
 
@@ -255,6 +300,12 @@ List<_Toggle> _toggles(ConnectionMode mode) => switch (mode) {
     _Toggle('allowInsecure', 'Accept any certificate', 'For self-signed servers.'),
   ],
   ConnectionMode.hysteria2 => const [
+    _Toggle('allowInsecure', 'Accept any certificate', 'For self-signed servers.'),
+  ],
+  ConnectionMode.tuic => const [
+    _Toggle('allowInsecure', 'Accept any certificate', 'For self-signed servers.'),
+  ],
+  ConnectionMode.anytls => const [
     _Toggle('allowInsecure', 'Accept any certificate', 'For self-signed servers.'),
   ],
   _ => const [],
@@ -311,6 +362,8 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
       ConnectionMode.reality => profile.reality.toJson(),
       ConnectionMode.wireguard => profile.wireguard.toJson(),
       ConnectionMode.xdrive => profile.xdrive.toJson(),
+      ConnectionMode.tuic => profile.tuic.toJson(),
+      ConnectionMode.anytls => profile.anytls.toJson(),
       _ => <String, dynamic>{},
     };
     final out = <String, Object?>{};

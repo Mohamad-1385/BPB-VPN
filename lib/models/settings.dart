@@ -914,6 +914,114 @@ class Hysteria2Settings {
   bool get isConfigured => server.trim().isNotEmpty;
 }
 
+/// A direct TUIC v5 server over QUIC, run through the app's sing-box helper: TUIC is not an
+/// Xray protocol, so sing-box dials the server from its local SOCKS inbound and Xray uses
+/// that as its proxy outbound.
+class TuicSettings {
+  final String server;
+  final int port;
+
+  /// The account UUID.
+  final String uuid;
+
+  /// The account password.
+  final String password;
+
+  /// TLS server name; empty: the server address itself.
+  final String sni;
+
+  /// Congestion controller: bbr, cubic or newreno.
+  final String congestion;
+
+  /// UDP relay mode: native or quic.
+  final String udpRelayMode;
+  final bool allowInsecure;
+
+  const TuicSettings({
+    this.server = '',
+    this.port = 443,
+    this.uuid = '',
+    this.password = '',
+    this.sni = '',
+    this.congestion = 'bbr',
+    this.udpRelayMode = 'native',
+    this.allowInsecure = false,
+  });
+
+  static TuicSettings parse(Object? value) {
+    final j = _map(value);
+    const d = TuicSettings();
+    return TuicSettings(
+      server: _str(j['server'], d.server),
+      port: _int(j['port'], d.port),
+      uuid: _str(j['uuid'], d.uuid),
+      password: _str(j['password'], d.password),
+      sni: _str(j['sni'], d.sni),
+      congestion: _str(j['congestion'], d.congestion),
+      udpRelayMode: _str(j['udpRelayMode'], d.udpRelayMode),
+      allowInsecure: _bool(j['allowInsecure'], d.allowInsecure),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'server': server,
+    'port': port,
+    'uuid': uuid,
+    'password': password,
+    'sni': sni,
+    'congestion': congestion,
+    'udpRelayMode': udpRelayMode,
+    'allowInsecure': allowInsecure,
+  };
+
+  bool get isConfigured =>
+      server.trim().isNotEmpty && uuid.trim().isNotEmpty && password.isNotEmpty;
+}
+
+/// A direct AnyTLS server (TLS with connection pooling), run through the app's sing-box
+/// helper the same way as [TuicSettings].
+class AnytlSettings {
+  final String server;
+  final int port;
+
+  /// The access password.
+  final String password;
+
+  /// TLS server name; empty: the server address itself.
+  final String sni;
+  final bool allowInsecure;
+
+  const AnytlSettings({
+    this.server = '',
+    this.port = 443,
+    this.password = '',
+    this.sni = '',
+    this.allowInsecure = false,
+  });
+
+  static AnytlSettings parse(Object? value) {
+    final j = _map(value);
+    const d = AnytlSettings();
+    return AnytlSettings(
+      server: _str(j['server'], d.server),
+      port: _int(j['port'], d.port),
+      password: _str(j['password'], d.password),
+      sni: _str(j['sni'], d.sni),
+      allowInsecure: _bool(j['allowInsecure'], d.allowInsecure),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'server': server,
+    'port': port,
+    'password': password,
+    'sni': sni,
+    'allowInsecure': allowInsecure,
+  };
+
+  bool get isConfigured => server.trim().isNotEmpty && password.isNotEmpty;
+}
+
 /// A direct VLESS + REALITY server (the VLESS Reality connection type).
 /// XDRIVE: a VLESS stream carried over Google Drive file storage. `server` is the Google front
 /// the transport dials (a real Google address on 443); the OAuth triple is a Google Cloud
@@ -1353,6 +1461,11 @@ class Profile {
   final XdriveSettings xdrive;
   final WireGuardSettings wireguard;
 
+  /// TUIC and AnyTLS: direct servers run through the app's sing-box helper (see
+  /// [TuicSettings]). Private like [ssh]: their credentials never leave the device.
+  final TuicSettings tuic;
+  final AnytlSettings anytls;
+
   /// The saved chain proxies (Settings → Chain proxies); which one a connection uses is the
   /// device's choice (DeviceSettings.exitChains).
   final List<ChainProxy> chains;
@@ -1398,6 +1511,8 @@ class Profile {
     this.reality = const RealitySettings(),
     this.xdrive = const XdriveSettings(),
     this.wireguard = const WireGuardSettings(),
+    this.tuic = const TuicSettings(),
+    this.anytls = const AnytlSettings(),
     this.chains = const [],
     this.fragments = const [Fragment()],
     this.udpNoises = defaultUdpNoises,
@@ -1419,6 +1534,8 @@ class Profile {
     reality: RealitySettings.parse(j['reality']),
     xdrive: XdriveSettings.parse(j['xdrive']),
     wireguard: WireGuardSettings.parse(j['wireguard']),
+    tuic: TuicSettings.parse(j['tuic']),
+    anytls: AnytlSettings.parse(j['anytls']),
     chains: (j['chains'] as List? ?? const [])
         .map(ChainProxy.parse)
         .whereType<ChainProxy>()
@@ -1448,6 +1565,8 @@ class Profile {
     'reality': reality.toJson(),
     'xdrive': xdrive.toJson(),
     'wireguard': wireguard.toJson(),
+    'tuic': tuic.toJson(),
+    'anytls': anytls.toJson(),
     'chains': chains.map((c) => c.toJson()).toList(),
     'fragments': fragments.map((f) => f.toJson()).toList(),
     'udpNoises': udpNoises.map((n) => n.toJson()).toList(),
@@ -1486,6 +1605,8 @@ class Profile {
     json.remove('reality');
     json.remove('wireguard');
     json.remove('xdrive');
+    json.remove('tuic');
+    json.remove('anytls');
     return json;
   }
 
@@ -1500,7 +1621,9 @@ class Profile {
       .updated('hysteria2', hysteria2.toJson())
       .updated('reality', reality.toJson())
       .updated('wireguard', wireguard.toJson())
-      .updated('xdrive', xdrive.toJson());
+      .updated('xdrive', xdrive.toJson())
+      .updated('tuic', tuic.toJson())
+      .updated('anytls', anytls.toJson());
 
   /// A copy with [path] ("vless.ech.enabled") set to [value], re-validated.
   Profile updated(String path, Object? value) =>

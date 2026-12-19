@@ -622,6 +622,22 @@ class SettingsPage extends StatelessWidget {
               _serverTile(
                 context,
                 p,
+                ConnectionMode.tuic,
+                Symbols.bolt_rounded,
+                p.tuic.server,
+                p.tuic.port,
+              ),
+              _serverTile(
+                context,
+                p,
+                ConnectionMode.anytls,
+                Symbols.enhanced_encryption_rounded,
+                p.anytls.server,
+                p.anytls.port,
+              ),
+              _serverTile(
+                context,
+                p,
                 ConnectionMode.reality,
                 Symbols.verified_user_rounded,
                 p.reality.server,

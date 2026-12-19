@@ -52,6 +52,10 @@ const exitPort = 10829;
 /// SSH's local SOCKS connection outbound, separate from the exit-process SOCKS port.
 const sshPort = 1080;
 
+/// The sing-box helper's local SOCKS inbound (TUIC / AnyTLS), which Xray dials as its
+/// proxy outbound — the same pattern as [sshPort].
+const singboxPort = 1086;
+
 /// The exit process's DNS server, the remote DNS of the Psiphon / Tor types: Tor's DNSPort,
 /// or Psiphon's own resolver (psiphon/dns.go).
 const exitDnsPort = 10830;

@@ -38,6 +38,9 @@ Future<XrayBuild> buildConnection(
     return buildWarp(ctx, variant == ConnectionVariant.obfuscated);
   }
   if (mode == ConnectionMode.ssh) return buildSsh(ctx);
+  if (mode == ConnectionMode.tuic || mode == ConnectionMode.anytls) {
+    return buildSingbox(ctx);
+  }
   if (mode.isDirectServer) return buildServerConnection(ctx);
 
   final worker = ctx.worker;

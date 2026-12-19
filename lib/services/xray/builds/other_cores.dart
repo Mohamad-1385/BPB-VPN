@@ -16,6 +16,30 @@ Future<XrayBuild> buildPsiphonTor(XrayContext ctx) => assemble(
   outboundAddrs: const [],
 );
 
+/// TUIC / AnyTLS: Xray's proxy outbound is the local sing-box SOCKS, which dials the
+/// server (see core/singbox and lib/services/singbox/config.dart).
+Future<XrayBuild> buildSingbox(XrayContext ctx) {
+  final configured = ctx.mode == ConnectionMode.tuic
+      ? ctx.profile.tuic.isConfigured
+      : ctx.profile.anytls.isConfigured;
+  if (!configured) {
+    throw StateError(
+      ctx.mode == ConnectionMode.tuic
+          ? 'Configure a TUIC server first from the home card.'
+          : 'Configure an AnyTLS server first from the home card.',
+    );
+  }
+  return assemble(
+    ctx,
+    outbounds: [
+      ...chainOutbounds(ctx),
+      outbound.Socks(tag: 'proxy', address: '127.0.0.1', port: singboxPort),
+    ],
+    isBalancer: false,
+    outboundAddrs: const [],
+  );
+}
+
 /// SSH connection: route traffic through its local SOCKS, using the selected exit (if any).
 Future<XrayBuild> buildSsh(XrayContext ctx) {
   if (!ctx.profile.ssh.isConfigured) {
