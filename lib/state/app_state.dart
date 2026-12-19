@@ -180,6 +180,9 @@ class AppState extends ChangeNotifier {
   int? pingMs;
   bool pinging = false;
 
+  /// The last tunnel latency measured per type (ms), for [connectFastest].
+  final Map<ConnectionMode, int> modeLatency = {};
+
   /// Exit IPs seen by Cloudflare-hosted and other sites (while connected).
   MyIps? myIps;
   bool loadingIps = false;
@@ -332,6 +335,19 @@ class AppState extends ChangeNotifier {
 
   /// [region]: an exitRegions code, or empty for the fastest (any region).
   void setExitRegion(String region) => write('device.exit.region', region);
+
+  /// The Location row's choice: a country pins a region-capable exit (Psiphon) first,
+  /// so the type actually leaves from there; empty keeps the fastest (any region).
+  void setExitLocation(String code) {
+    if (code.isEmpty) {
+      setExitRegion('');
+      return;
+    }
+    if (exitNode != ExitNode.psiphon && exitNode != ExitNode.tor) {
+      setExitNode(ExitNode.psiphon);
+    }
+    setExitRegion(code);
+  }
 
   /// Tor type: a torBridges name.
   void setTorBridge(String bridge) =>
@@ -576,6 +592,7 @@ class AppState extends ChangeNotifier {
         upSpeed = downSpeed = 0;
         _publishTraffic();
         if (mode == ConnectionMode.ssh) unawaited(_rememberSshHostKey());
+        unawaited(testPing()); // first latency reading without a tap
         unawaited(refreshMyIps());
         unawaited(refreshUsage());
         _redeployDue(); // The API may only be reachable through the tunnel.
@@ -882,11 +899,34 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       pingMs = await VpnChannel.measureDelay();
+      if (pingMs != null && pingMs! > 0) modeLatency[mode] = pingMs!;
     } catch (_) {
       pingMs = -1;
     }
     pinging = false;
     notifyListeners();
+  }
+
+  /// One tap: the fastest path — the best-measured available type, with no pinned exit
+  /// or region — then connect (or switch the running session to it).
+  Future<void> connectFastest() async {
+    if (isBusy) return;
+    final candidates = [
+      for (final m in availableModes)
+        if ((modeLatency[m] ?? -1) > 0) m,
+    ]..sort((a, b) => modeLatency[a]!.compareTo(modeLatency[b]!));
+    final target = candidates.isNotEmpty ? candidates.first : mode;
+    if (target != mode) setMode(target);
+    // The fastest path never pins an exit: default engine, any region.
+    if (target != ConnectionMode.psiphon && target != ConnectionMode.tor) {
+      setExitNode(ExitNode.worker);
+    }
+    setExitRegion('');
+    if (status == VpnStatus.disconnected) {
+      await connect();
+    } else {
+      await reconnect();
+    }
   }
 
   /// Looks up the exit IPs (tunnel when connected, local ISP when disconnected).

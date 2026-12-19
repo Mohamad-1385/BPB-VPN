@@ -73,6 +73,9 @@ class ConnectionCard extends StatelessWidget {
       ],
     };
     final chain = state.exitChain;
+    // A country can only be honoured by an exit that has regions: Psiphon or Tor.
+    final regionCapable =
+        exit == ExitNode.psiphon || exit == ExitNode.tor;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -90,6 +93,32 @@ class ConnectionCard extends StatelessWidget {
                   icon: Symbols.category_rounded,
                   label: 'Connection',
                   selector: _TypeSelector(),
+                ),
+                // One tap: the best-measured type with the fastest path, then connect.
+                AnimatedSize(
+                  duration: _rowAnimation,
+                  curve: Curves.easeInOut,
+                  alignment: Alignment.topCenter,
+                  child: !state.isBusy
+                      ? _Row(
+                          icon: Symbols.electric_bolt_rounded,
+                          label: 'Auto',
+                          selector: FilledButton.tonalIcon(
+                            onPressed: state.connectFastest,
+                            icon: const Icon(
+                              Symbols.electric_bolt_rounded,
+                              size: 16,
+                            ),
+                            label: const Text('Fastest'),
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                            ),
+                          ),
+                        )
+                      : const SizedBox(width: double.infinity),
                 ),
             // The direct server types: the server this type dials, with a shortcut to edit it.
             AnimatedSize(
@@ -141,20 +170,21 @@ class ConnectionCard extends StatelessWidget {
                     )
                   : const SizedBox(width: double.infinity),
             ),
+            // Location: the exit country, on every type, before connecting. Choosing a
+            // country on an engine without regions switches this type to Psiphon first.
             AnimatedSize(
               duration: _rowAnimation,
               curve: Curves.easeInOut,
               alignment: Alignment.topCenter,
-              child: !isServerlessDns &&
-                      (exit == ExitNode.psiphon || exit == ExitNode.tor)
+              child: !isServerlessDns
                   ? _Row(
                       icon: Symbols.location_on_rounded,
-                      label: 'Region',
+                      label: 'Location',
                       selector: ChipMenu(
                         values: ['', ...exitRegions.keys],
-                        selected: state.device.exitRegion,
+                        selected: regionCapable ? state.device.exitRegion : '',
                         label: _regionLabel,
-                        onSelected: state.setExitRegion,
+                        onSelected: state.setExitLocation,
                         enabled: !state.isBusy,
                       ),
                     )

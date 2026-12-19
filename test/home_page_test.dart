@@ -29,7 +29,7 @@ void main() {
     // A fresh install falls back to Tor (nothing else is configured), which has no exit-node
     // row — only a region for its bridges.
     expect(find.text('Exit Node'), findsNothing);
-    expect(find.text('Region'), findsOneWidget);
+    expect(find.text('Location'), findsOneWidget);
     // The aurora background sits behind the scroll view without errors.
     expect(tester.takeException(), isNull);
 
@@ -51,7 +51,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Region'), findsOneWidget);
+    expect(find.text('Location'), findsOneWidget);
     expect(find.text('Exit Node'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());

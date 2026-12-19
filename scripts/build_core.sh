@@ -5,6 +5,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/../core"
 
+export GOFLAGS=-mod=mod
+# Resolve the pinned commit before building: a stale or hand-written pseudo-version is
+# corrected in place (no-op when current), so the build always tracks the real revision.
+go get github.com/xtls/xray-core@8822721443495f2e03a5eb468924d522b87d6b7d
+export GOFLAGS=
+
 export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Set ANDROID_HOME to the Android SDK}}"
 export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)}"
 OUT=../android/app/libs/core.aar
