@@ -1,64 +1,52 @@
-# ✨ Aether 1.4.0 — redesigned from the ground up
+# ✨ Aether 1.5.0 — the super update
 
-The app now ships as **Aether**: a new visual identity, a faster interface and five new ways
-to connect.
+Every core and engine is current, the VLESS connection gained a pre-connect **Location**
+picker, one tap picks the **Fastest** path, and a brand-new transport — **XDRIVE**, VLESS
+over Google Drive — joins the connection types.
 
-## 🎨 New look
+## 🧠 Cores at their latest commits
 
-- **Aether branding** everywhere: new app name, header, launcher and notification icons.
-- **Glass & aurora design:** frosted-glass cards over a soft aurora wash, coloured glows on the
-  power button and the connected status, larger superellipse shapes and a new default *Aurora*
-  theme colour (all six colour pickers still work, in light and dark).
-- Refreshed setup wizard, home screen, status, connection, traffic and usage cards.
+- **Xray-core** updated to the December 16 build (past the v26.11.9 release): the new
+  VLESS multiplex key names, XDRIVE transport and the latest protocol fixes.
+- **Psiphon** exit updated to the December 16 build.
+- Tor (lyrebird) and the Geo data (geoip / geosite) keep auto-discovering the newest
+  versions at build time; the Cloudflare worker is already at the latest upstream.
+- The build scripts now resolve their pinned commit with `go get` before compiling, so
+  the pins can never drift from the real revision.
 
-## 🚀 Five new connection types
+## 📍 Location before you connect
 
-Configure them from the home card (**Server → Set up**), or paste a share link — `ss://`,
-`trojan://`, `hysteria2://`, `vless://…security=reality…`, `wireguard://` or a WireGuard config:
+The connection card now has a **Location** row on every type. Pick a country and the
+type switches to the region-capable exit (Psiphon) pinned to that country; *Fastest*
+leaves the exit free. It replaces the old Region row and works for VLESS, Aether,
+direct servers and the rest.
 
-- **Shadowsocks** — TCP + UDP, 2022 and classic ciphers.
-- **Trojan** — TLS with SNI, fingerprint and self-signed certificate support.
-- **Hysteria 2** — QUIC, Salamander obfuscation and port hopping.
-- **VLESS Reality** — vision flow, tcp / gRPC / WebSocket transports.
-- **WireGuard** — your own endpoint, from a link or a config file.
+## ⚡ Fastest — one tap, best path
 
-All five carry UDP, support chain / Psiphon / Tor exits, and verify the tunnel before reporting
-*connected*. Their credentials stay private to the device and are never included in exported
-settings files.
+A **Fastest** button on the connection card measures every type you use (each ping is
+remembered), then switches to the best-measured one with no pinned exit or region and
+connects — or re-routes the running session to it. Connections now also measure their
+ping automatically the moment they come up.
 
-## ⚡ Faster
+## 🚀 Faster dialing
 
-- The once-a-second traffic sample no longer rebuilds the whole home page — the speed cards
-  update on their own, so scrolling and animations stay smooth while connected.
-- Static aurora background painted behind repaint boundaries: no per-frame work.
+- VLESS uses **TCP Fast Open** by default and re-tests its speed every **30 s**
+  instead of 60 s.
+- Pings, speed intervals and the connection verification path were tightened across
+  the board (Cloudflare `generate_204` probes, three-sample balancers).
 
-## 🔧 Build & reliability
+## 📦 XDRIVE — VLESS over Google Drive
 
-- Tor, bridge and routing-data downloads now retry hard (the previous release build failed on a
-  rate-limited Tor download).
-- Release builds fall back to debug signing when the keystore secrets aren't configured, so an
-  APK is always produced.
+A new direct type: your VLESS stream is carried through a Google Drive folder both
+ends share — no public IP needed on the server. Configure it from the home card
+(**Server → Set up**):
 
-> TUIC is not included: the app's Xray-core build does not implement it. WireGuard covers the
-> UDP/QUIC-era niche instead.
+- a real Google front address the transport dials on 443,
+- the VLESS UUID and the **encryption** half of an `xray vlessenc` pair
+  (the server holds the matching `decryption`),
+- the Drive folder id and a Google Cloud OAuth client id / secret / refresh token,
+- carrier **h2** (TCP) or **h3** (QUIC) under a Google SNI (default `www.google.com`).
 
-<table>
-  <thead>
-    <tr><th>OS</th><th>Download</th></tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td rowspan="4">Android</td>
-      <td><a href="https://github.com/Mohamad-1385/BPB-VPN/releases/download/v1.4.0/bpb-1.4.0-universal.apk"><img alt="APK Universal" src="https://img.shields.io/badge/APK-Universal-green?logo=android"></a></td>
-    </tr>
-    <tr>
-      <td><a href="https://github.com/Mohamad-1385/BPB-VPN/releases/download/v1.4.0/bpb-1.4.0-arm64-v8a.apk"><img alt="APK ARM64" src="https://img.shields.io/badge/APK-arm64--v8a-green?logo=android"></a></td>
-    </tr>
-    <tr>
-      <td><a href="https://github.com/Mohamad-1385/BPB-VPN/releases/download/v1.4.0/bpb-1.4.0-armeabi-v7a.apk"><img alt="APK ARMv7" src="https://img.shields.io/badge/APK-armeabi--v7a-green?logo=android"></a></td>
-    </tr>
-    <tr>
-      <td><a href="https://github.com/Mohamad-1385/BPB-VPN/releases/download/v1.4.0/bpb-1.4.0-x86_64.apk"><img alt="APK x86_64" src="https://img.shields.io/badge/APK-x86__64-green?logo=android"></a></td>
-    </tr>
-  </tbody>
-</table>
+XDRIVE uses VLESS multiplexing at 128 streams, carries UDP, verifies the tunnel like
+the other direct types, and its credentials never leave the device (exports strip
+them, like every other server type).
