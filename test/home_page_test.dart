@@ -26,9 +26,9 @@ void main() {
     expect(find.text('PRIVATE NETWORK'), findsOneWidget);
     expect(find.text('Connection'), findsOneWidget);
     expect(find.text('DISCONNECTED'), findsOneWidget);
-    // A fresh install falls back to Tor (nothing else is configured), which has no exit-node
-    // row — only a region for its bridges.
-    expect(find.text('Exit Node'), findsNothing);
+    // A fresh install ships the Realtime subscription configured, so it is the default
+    // type; like the other direct types it offers its exits (Default / Psiphon / Tor).
+    expect(find.text('Exit Node'), findsOneWidget);
     expect(find.text('Location'), findsOneWidget);
     // The aurora background sits behind the scroll view without errors.
     expect(tester.takeException(), isNull);
