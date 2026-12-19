@@ -77,7 +77,9 @@ class Subscription {
         throw StateError('HTTP ${response.statusCode}');
       }
       final links = decodeLinks(response.body);
-      if (links.isEmpty) throw const StateError('No usable servers in the subscription');
+      if (links.isEmpty) {
+        throw StateError('No usable servers in the subscription');
+      }
       return links;
     } finally {
       if (own) c.close();
