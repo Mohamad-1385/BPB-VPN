@@ -5,14 +5,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/../core"
 
+# Any death under `set -e` is annotated directly (workflow commands are parsed from the
+# step output, so this does not depend on the log tail).
+trap 'echo "::error::build_core.sh died at line ${LINENO} (rc=$?)"' ERR
+echo "build_core: start"
+
 export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Set ANDROID_HOME to the Android SDK}}"
 export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)}"
 
 # sing-box (TUIC / AnyTLS helper of the Xray runner): pinned, then tidy so go.sum is complete.
 echo "build_core: pinning sing-box"
-go get github.com/sagernet/sing-box@v1.14.10 || { echo "build_core: go get FAILED rc=$?"; exit 1; }
+go get github.com/sagernet/sing-box@v1.14.10 || { echo "::error::build_core: go get failed rc=$?"; exit 1; }
 echo "build_core: go mod tidy"
-go mod tidy || { echo "build_core: go mod tidy FAILED rc=$?"; exit 1; }
+go mod tidy || { echo "::error::build_core: go mod tidy failed rc=$?"; exit 1; }
 echo "build_core: installing gomobile"
 OUT=../android/app/libs/core.aar
 
