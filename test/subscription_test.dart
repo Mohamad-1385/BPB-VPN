@@ -179,7 +179,7 @@ void main() {
     // The leastPing balancer over proxy-* is what switches on its own when one
     // of the pool's servers dies.
     final routing = config['routing'] as Map;
-    expect((routing['balancers'] as List).single['selector'], 'proxy');
+    expect((routing['balancers'] as List).single['selector'], ['proxy']);
     expect(config['burstObservatory'], isNotNull);
     // Both local engines ride along: encrypted DNS and the path guard watching
     // exactly the pool's endpoints.
@@ -196,8 +196,19 @@ void main() {
 
   test('GeoCountry resolves menu countries from the bundled table', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    await GeoCountry.ensureLoaded();
-    expect(GeoCountry.of('8.8.8.8'), 'US');
+    Object? loadError;
+    try {
+      await GeoCountry.ensureLoaded();
+    } catch (e) {
+      loadError = e;
+    }
+    expect(loadError, isNull, reason: 'geo table failed to load: $loadError');
+    expect(
+      GeoCountry.tableSize,
+      (49, 137232),
+      reason: 'the table parsed to the wrong shape',
+    );
+    expect(GeoCountry.of('8.8.8.8'), 'US', reason: 'lookup over the table failed');
     // A non-menu country (the subscription has servers there too) reads as null:
     // it just can't be picked as a Location.
     expect(GeoCountry.of('185.164.175.52'), isNull);

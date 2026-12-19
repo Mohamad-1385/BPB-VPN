@@ -58,6 +58,10 @@ class GeoCountry {
   static int _u32(Uint8List b, int i) =>
       b[i] << 24 | b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3];
 
+  /// Test hook: (country count, range count) of the loaded table, or null.
+  static (int, int)? get tableSize =>
+      _starts == null ? null : (_codes.length, _starts!.length);
+
   /// The country code of an IPv4 literal, or null (hostname / not in the table).
   static String? of(String host) {
     final starts = _starts;
