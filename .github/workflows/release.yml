@@ -73,6 +73,11 @@ jobs:
           if ! bash scripts/build_core.sh > core-build.log 2>&1; then
             echo "::error::BPB core build failed (log tail):"
             grep -v 'go: downloading' core-build.log | tail -n 45 | sed 's/^/::error::/'
+            n=$(grep -n 'build_core: go mod tidy' core-build.log | head -1 | cut -d: -f1)
+            if [ -n "$n" ]; then
+              echo "::error::BPB core build failed (from the tidy marker):"
+              sed -n "${n},+40p" core-build.log | grep -v 'go: downloading' | sed 's/^/::error::/'
+            fi
             exit 1
           fi
           tail -n 5 core-build.log

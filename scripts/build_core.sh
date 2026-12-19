@@ -10,9 +10,9 @@ export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* | sor
 
 # sing-box (TUIC / AnyTLS helper of the Xray runner): pinned, then tidy so go.sum is complete.
 echo "build_core: pinning sing-box"
-go get github.com/sagernet/sing-box@v1.14.10
+go get github.com/sagernet/sing-box@v1.14.10 || { echo "build_core: go get FAILED rc=$?"; exit 1; }
 echo "build_core: go mod tidy"
-go mod tidy
+go mod tidy || { echo "build_core: go mod tidy FAILED rc=$?"; exit 1; }
 echo "build_core: installing gomobile"
 OUT=../android/app/libs/core.aar
 
