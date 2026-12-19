@@ -45,7 +45,11 @@ enum ConnectionMode {
   tuic('TUIC'),
 
   /// A direct AnyTLS server, run through the app's sing-box helper (AnytlSettings).
-  anytls('AnyTLS');
+  anytls('AnyTLS'),
+
+  /// A live-refreshed subscription of share links: every connect re-pings the servers
+  /// and dials the fastest one (RealtimeSettings).
+  realtime('Realtime Sub');
 
   final String label;
   const ConnectionMode(this.label);
@@ -62,7 +66,8 @@ enum ConnectionMode {
       this == wireguard ||
       this == xdrive ||
       this == tuic ||
-      this == anytls;
+      this == anytls ||
+      this == realtime;
 
   /// Whether the tunnel carries UDP (so UDP traffic isn't refused and UDP chains can exit):
   /// the worker and SSH are TCP only, Tor too; Psiphon carries UDP over udpgw.
@@ -75,7 +80,8 @@ enum ConnectionMode {
     reality ||
     wireguard ||
     xdrive ||
-    tuic => true,
+    tuic ||
+    realtime => true,
     worker || ssh || psiphon || tor || serverless || anytls => false,
   };
 

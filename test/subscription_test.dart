@@ -1,0 +1,149 @@
+import 'dart:convert';
+
+import 'package:bpb/models/settings.dart';
+import 'package:bpb/services/subscription.dart';
+import 'package:bpb/services/xray/models.dart';
+import 'package:bpb/services/xray/xray_config_builder.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// The Realtime subscription type: decoding, live ranking and the config build.
+const worker = ActiveWorker(
+  accountId: '0123456789abcdef0123456789abcdef',
+  name: 'k3x9m2q7tz',
+  type: WorkerType.workers,
+  host: 'k3x9m2q7tz.example.workers.dev',
+);
+const uuid = '6f0c3d7e-1b2a-4c5d-8e9f-0a1b2c3d4e5f';
+
+Future<List<String>> fakeResolve(String host, {required bool ipv6}) async =>
+    const ['192.0.2.10'];
+
+XrayConfigBuilder builder(Map<String, dynamic> profile) => XrayConfigBuilder(
+  Profile.fromJson(profile),
+  const DeviceSettings(),
+  worker: worker,
+  uuid: uuid,
+  resolver: fakeResolve,
+);
+
+Map<String, dynamic> proxyOutbound(Map<String, dynamic> config) {
+  final outbounds = (config['outbounds'] as List).whereType<Map<String, dynamic>>();
+  return outbounds.firstWhere((o) => o['tag'] == 'proxy');
+}
+
+const vlessLink =
+    'vless://6f0c3d7e-1b2a-4c5d-8e9f-0a1b2c3d4e5f@10.0.0.1:443'
+    '?security=reality&type=tcp&sni=cloudflare.com&pbk=pbk&sid=01#fast';
+const ssLink = 'ss://YWVzLTI1Ni1nY206c3Vw@10.0.0.6:8388#ss1';
+const hy2Link = 'hysteria2://secret@10.0.0.7:8443?sni=cdn.example.com';
+
+String vmessLink(String host) => 'vmess://${base64.encode(
+  utf8.encode(
+    jsonEncode({
+      'v': '2',
+      'ps': 'vm',
+      'add': host,
+      'port': '443',
+      'id': '11111111-2222-4333-8444-555555555555',
+      'aid': '0',
+      'net': 'ws',
+      'host': 'cdn.example.com',
+      'path': '/ws',
+    }),
+  ),
+)}';
+
+void main() {
+  test('decodeLinks: plain lists, base64 wrapping and junk lines', () {
+    const plain = '$vlessLink\nnot a link\n$ssLink\n';
+    expect(Subscription.decodeLinks(plain), [vlessLink, ssLink]);
+
+    final wrapped = base64.encode(utf8.encode('$hy2Link\n$vlessLink\n'));
+    expect(Subscription.decodeLinks(wrapped), [hy2Link, vlessLink]);
+
+    expect(Subscription.decodeLinks(''), isEmpty);
+    expect(Subscription.decodeLinks('!!! not base64 at all !!!'), isEmpty);
+  });
+
+  test('endpoints for every subscription protocol', () {
+    expect(Subscription.endpointOf(vlessLink), ('10.0.0.1', 443));
+    expect(Subscription.endpointOf(vmessLink('10.0.0.5')), ('10.0.0.5', 443));
+    expect(Subscription.endpointOf(ssLink), ('10.0.0.6', 8388));
+    expect(Subscription.endpointOf(hy2Link), ('10.0.0.7', 8443));
+    expect(Subscription.endpointOf('nonsense'), isNull);
+  });
+
+  test('pingAll ranks live; unreachable servers drop out', () async {
+    final previous = Subscription.pinger;
+    addTearDown(() => Subscription.pinger = previous);
+    Subscription.pinger = (host, port, timeout) async => switch (host) {
+      '10.0.0.1' => 90,
+      '10.0.0.6' => 14,
+      _ => null, // 10.0.0.7 refuses: it must not win by defaulting to 0.
+    };
+
+    final rtt = await Subscription.pingAll([vlessLink, ssLink, hy2Link]);
+    expect(rtt.keys, {vlessLink, ssLink});
+    expect(Subscription.fastest(rtt), ssLink);
+    expect(await Subscription.fastestLink(const []), isNull);
+  });
+
+  test('profile: realtime settings round-trip sparsely and never export', () {
+    const empty = Profile();
+    expect(empty.realtime.isConfigured, isTrue); // the shipped default URL
+    expect(empty.toSparseJson().containsKey('realtime'), isFalse);
+
+    final p = Profile.fromJson(const Profile().toJson())
+        .updated('realtime.url', 'https://example.com/sub')
+        .updated('realtime.refreshSeconds', 60)
+        .updated('realtime.links', [vlessLink, ssLink])
+        .updated('realtime.selected', vlessLink)
+        .updated('realtime.fetchedAt', 1234);
+    expect(p.realtime.refreshSeconds, 60);
+    expect(p.realtime.links, [vlessLink, ssLink]);
+    expect(Profile.fromJson(p.toJson()).realtime.selected, vlessLink);
+    // The server list is device data: out of exported files, back after import.
+    expect(p.toExportJson().containsKey('realtime'), isFalse);
+    final restored = p.keepingPrivate(Profile.fromJson(p.toExportJson()));
+    expect(restored.realtime.links, [vlessLink, ssLink]);
+    expect(restored.realtime.selected, vlessLink);
+  });
+
+  test('the picked link becomes the proxy outbound', () async {
+    final build = await builder({
+      'realtime': {
+        'url': 'https://example.com/sub',
+        'refreshSeconds': 30,
+        'links': [vmessLink('10.0.0.5'), ssLink],
+        'fetchedAt': 1,
+        'selected': vmessLink('10.0.0.5'),
+      },
+    }).build(ConnectionMode.realtime);
+    final proxy = proxyOutbound(build.config);
+    expect(proxy['protocol'], 'vmess');
+    final settings = proxy['settings'] as Map;
+    expect(settings['address'], '10.0.0.5');
+    expect(settings['port'], 443);
+    // No chain exit: the subscription server dials straight out.
+    final tags = (build.config['outbounds'] as List)
+        .whereType<Map>()
+        .map((o) => o['tag'])
+        .toList();
+    expect(tags, isNot(contains('exit-dialer')));
+  });
+
+  test('without any fetched servers the connect fails with a hint', () {
+    expect(
+      () => builder({
+        'realtime': {'url': 'https://example.com/sub', 'refreshSeconds': 30},
+      }).build(ConnectionMode.realtime),
+      throwsA(
+        isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          contains('refresh the subscription'),
+        ),
+      ),
+    );
+  });
+}

@@ -21,6 +21,7 @@ import '../services/cloudflare_client.dart';
 import '../services/my_ip.dart';
 import '../services/net_errors.dart';
 import '../services/singbox/config.dart';
+import '../services/subscription.dart';
 import '../services/tor_bridges.dart';
 import '../services/updates.dart';
 import '../services/vpn_channel.dart';
@@ -211,6 +212,7 @@ class AppState extends ChangeNotifier {
   List<ConnectionMode> get availableModes => [
     for (final m in const [
       ConnectionMode.worker,
+      ConnectionMode.realtime,
       ConnectionMode.masque,
       ConnectionMode.warp,
       ConnectionMode.hysteria2,
@@ -231,6 +233,7 @@ class AppState extends ChangeNotifier {
         ConnectionMode.warp => profile.warp.account != null,
         ConnectionMode.masque => profile.masque.account != null,
         ConnectionMode.ssh => profile.ssh.isConfigured,
+        ConnectionMode.realtime => profile.realtime.isConfigured,
         ConnectionMode.hysteria2 => profile.hysteria2.isConfigured,
         ConnectionMode.tuic => profile.tuic.isConfigured,
         ConnectionMode.anytls => profile.anytls.isConfigured,
@@ -718,7 +721,73 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Live ping samples of the Realtime subscription (link → ms / when), so a double
+  /// tap on connect doesn't pay for a second full sweep.
+  final Map<String, ({int ms, int at})> _realtimePingCache = {};
+
+  /// Realtime subscription: re-fetch the link list when it's older than refreshSeconds
+  /// (a failed fetch falls back to the cached servers), then ping every server live and
+  /// store the fastest as the link the build dials — this runs before EVERY connect.
+  Future<void> _prepareRealtime() async {
+    final rt = profile.realtime;
+    final url = rt.url.trim();
+    if (url.isEmpty) {
+      throw StateError('Set the subscription URL in Settings first.');
+    }
+    var links = rt.links;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (links.isEmpty || now - rt.fetchedAt > rt.refreshSeconds * 1000) {
+      try {
+        final fresh = await Subscription.fetch(url);
+        links = fresh;
+        _realtimePingCache.clear();
+        write('realtime.links', fresh);
+        write('realtime.fetchedAt', now);
+      } catch (e) {
+        if (links.isEmpty) {
+          throw StateError('Subscription refresh failed: $e');
+        }
+        // Offline: the cached servers still connect; the next connect refreshes.
+      }
+    }
+    if (links.isEmpty) {
+      throw StateError('The subscription has no usable servers.');
+    }
+    final best = await _fastestRealtime(links);
+    if (best != null && best != profile.realtime.selected) {
+      write('realtime.selected', best);
+    }
+  }
+
+  /// The fastest of [links]: samples younger than 15 s are reused, the rest are pinged
+  /// live. Falls back to the first link when nothing answers.
+  Future<String?> _fastestRealtime(List<String> links) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    const ttl = 15000;
+    final fresh = <String, int>{};
+    final stale = <String>[];
+    for (final link in links) {
+      final sample = _realtimePingCache[link];
+      if (sample != null && now - sample.at < ttl) {
+        fresh[link] = sample.ms;
+      } else {
+        stale.add(link);
+      }
+    }
+    if (stale.isNotEmpty) {
+      final pinged = await Subscription.pingAll(stale);
+      pinged.forEach(
+        (link, ms) => _realtimePingCache[link] = (ms: ms, at: now),
+      );
+      fresh.addAll(pinged);
+    }
+    final alive = {for (final l in links) if (fresh.containsKey(l)) l};
+    _realtimePingCache.removeWhere((link, _) => !alive.contains(link));
+    return Subscription.fastest(fresh) ?? links.first;
+  }
+
   Future<void> _start() async {
+    if (mode == ConnectionMode.realtime) await _prepareRealtime();
     final build = await buildConfig();
     // The Psiphon / Tor types connect directly. As an exit, Psiphon / Tor run only when the
     // config has their upstream inbound.
@@ -781,6 +850,8 @@ class AppState extends ChangeNotifier {
           variant == ConnectionVariant.browserDialer,
       verifyConnection: mode.verifiesConnection,
     );
+    // The pick above is part of this session now; don't offer a stale "reconnect".
+    needsReconnect = false;
   }
 
   bool renewingWarp = false;

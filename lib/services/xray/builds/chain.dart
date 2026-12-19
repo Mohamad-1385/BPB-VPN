@@ -34,8 +34,29 @@ outbound.Outbound? _chainOutbound(XrayContext ctx) {
   } on FormatException catch (e) {
     throw StateError('Invalid chain proxy ${chain.name}: ${e.message}');
   }
-  if (p.protocol == 'wireguard') return _wireGuard(p);
-  if (p.protocol == 'hysteria2') return _hysteria2(p);
+  return proxyOutbound(
+    p,
+    tag: _tag,
+    multiplex: chain.multiplex,
+    dialerProxy: _dialer,
+  );
+}
+
+/// The outbound for a parsed share link — the chain exit and the Realtime subscription
+/// both dial through it. [dialerProxy] is the chain's loopback (which dials back into
+/// routing); without one the outbound dials its server directly.
+outbound.Outbound proxyOutbound(
+  ProxyUri p, {
+  required String tag,
+  bool multiplex = false,
+  String? dialerProxy,
+}) {
+  if (p.protocol == 'wireguard') {
+    return _wireGuard(p, tag: tag, dialerProxy: dialerProxy);
+  }
+  if (p.protocol == 'hysteria2') {
+    return _hysteria2(p, tag: tag, dialerProxy: dialerProxy);
+  }
 
   final type = p['type'] ?? 'raw';
   final protocol = p.protocol;
@@ -65,13 +86,13 @@ outbound.Outbound? _chainOutbound(XrayContext ctx) {
     sockopt: Sockopt(
       domainStrategy: isDomainAddr ? 'UseIP' : null,
       happyEyeballs: isDomainAddr && !isUdp ? HappyEyeballs() : null,
-      dialerProxy: _dialer,
+      dialerProxy: dialerProxy,
     ),
   );
 
   return switch (protocol) {
     'socks' => outbound.Socks(
-      tag: _tag,
+      tag: tag,
       address: p.server,
       port: p.port,
       user: p['user'],
@@ -79,7 +100,7 @@ outbound.Outbound? _chainOutbound(XrayContext ctx) {
       streamSettings: streamSettings,
     ),
     'http' => outbound.Http(
-      tag: _tag,
+      tag: tag,
       address: p.server,
       port: p.port,
       user: p['user'],
@@ -87,7 +108,7 @@ outbound.Outbound? _chainOutbound(XrayContext ctx) {
       streamSettings: streamSettings,
     ),
     'shadowsocks' => outbound.Shadowsocks(
-      tag: _tag,
+      tag: tag,
       address: p.server,
       port: p.port,
       method: p['method'],
@@ -95,31 +116,31 @@ outbound.Outbound? _chainOutbound(XrayContext ctx) {
       streamSettings: streamSettings,
     ),
     'vless' => outbound.Vless(
-      tag: _tag,
+      tag: tag,
       address: p.server,
       port: p.port,
       id: p['uuid'],
       encryption: p['encryption'] ?? 'none',
       flow: p['flow'],
-      multiplex: chain.multiplex ? const outbound.Multiplex() : null,
+      multiplex: multiplex ? const outbound.Multiplex() : null,
       streamSettings: streamSettings,
     ),
     'vmess' => outbound.Vmess(
-      tag: _tag,
+      tag: tag,
       address: p.server,
       port: p.port,
       id: p['uuid'],
-      multiplex: chain.multiplex ? const outbound.Multiplex() : null,
+      multiplex: multiplex ? const outbound.Multiplex() : null,
       streamSettings: streamSettings,
     ),
     'trojan' => outbound.Trojan(
-      tag: _tag,
+      tag: tag,
       address: p.server,
       port: p.port,
       password: p['password'],
       streamSettings: streamSettings,
     ),
-    _ => throw StateError('Unsupported chain proxy protocol: ${p.protocol}'),
+    _ => throw StateError('Unsupported proxy protocol: ${p.protocol}'),
   };
 }
 
@@ -147,7 +168,11 @@ Network _network(String type, ProxyUri p) {
 
 /// A Hysteria2 chain proxy (QUIC, so over WARP / MASQUE only), dialed through the connection.
 /// Port hopping (the link's mport) and salamander obfuscation go in finalmask.
-outbound.Hysteria _hysteria2(ProxyUri p) {
+outbound.Hysteria _hysteria2(
+  ProxyUri p, {
+  required String tag,
+  String? dialerProxy,
+}) {
   final obfsPassword = p['obfs'] == 'salamander' ? p['obfs-password'] : null;
   // Xray applies the UDP masks in reverse, and udphop must be the one that dials: it goes last.
   final masks = <UdpMask>[
@@ -155,7 +180,7 @@ outbound.Hysteria _hysteria2(ProxyUri p) {
     if (p['mport'] case final ports?) UdpHop(ports),
   ];
   return outbound.Hysteria(
-    tag: _tag,
+    tag: tag,
     address: p.server,
     port: p.port,
     streamSettings: StreamSettings(
@@ -165,7 +190,7 @@ outbound.Hysteria _hysteria2(ProxyUri p) {
         pinnedPeerCertSha256: p['pcs'] ?? p['pinSHA256'],
         verifyPeerCertByName: p['vcn'],
       ),
-      sockopt: const Sockopt(dialerProxy: _dialer),
+      sockopt: Sockopt(dialerProxy: dialerProxy),
       finalmask: masks.isEmpty ? null : FinalMask(udp: masks),
     ),
   );
@@ -173,14 +198,18 @@ outbound.Hysteria _hysteria2(ProxyUri p) {
 
 /// A WireGuard chain proxy, dialed through the connection like WARP on WARP; its config's DNS
 /// servers resolve names inside the tunnel (remoteDNS, IPs only).
-outbound.WireGuard _wireGuard(ProxyUri p) {
+outbound.WireGuard _wireGuard(
+  ProxyUri p, {
+  required String tag,
+  String? dialerProxy,
+}) {
   List<String> list(String? v) => [
     for (final s in (v ?? '').split(','))
       if (s.trim().isNotEmpty) s.trim(),
   ];
   final reserved = list(p['reserved']).map(int.tryParse).nonNulls.toList();
   return outbound.WireGuard(
-    tag: _tag,
+    tag: tag,
     secretKey: p['privateKey'],
     address: list(p['address']),
     peers: [
@@ -199,8 +228,8 @@ outbound.WireGuard _wireGuard(ProxyUri p) {
     remoteDNS: list(p['dns'])
         .where((ip) => InternetAddress.tryParse(ip) != null)
         .toList(),
-    streamSettings: const StreamSettings(
-      sockopt: Sockopt(dialerProxy: _dialer),
+    streamSettings: StreamSettings(
+      sockopt: Sockopt(dialerProxy: dialerProxy),
     ),
   );
 }

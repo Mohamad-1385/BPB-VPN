@@ -92,6 +92,7 @@ void main() {
       ConnectionMode.xdrive,
       ConnectionMode.tuic,
       ConnectionMode.anytls,
+      ConnectionMode.realtime,
     ]);
   });
 

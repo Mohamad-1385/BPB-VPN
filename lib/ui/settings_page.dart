@@ -611,6 +611,22 @@ class SettingsPage extends StatelessWidget {
           const SectionHeader('Server connections'),
           SettingsCard(
             children: [
+              ListTile(
+                leading: const Icon(Symbols.refresh_rounded),
+                title: const Text('Realtime subscription'),
+                subtitle: Text(
+                  p.realtime.links.isEmpty
+                      ? 'Live update · fastest server on every connect'
+                      : '${p.realtime.links.length} servers · fastest on every connect',
+                ),
+                trailing: const Icon(Symbols.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const ServerConfigPage(mode: ConnectionMode.realtime),
+                  ),
+                ),
+              ),
               _serverTile(
                 context,
                 p,

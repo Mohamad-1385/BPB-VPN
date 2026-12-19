@@ -1022,6 +1022,61 @@ class AnytlSettings {
   bool get isConfigured => server.trim().isNotEmpty && password.isNotEmpty;
 }
 
+/// The Realtime subscription type: a URL of share links (plain text or base64) that is
+/// re-fetched before every connection, with every server pinged live and the fastest one
+/// picked on each connect. `links` / `fetchedAt` / `selected` are device data and are
+/// never exported.
+class RealtimeSettings {
+  /// The subscription URL (base64 or plain list of share links).
+  final String url;
+
+  /// Minimum seconds between re-fetches; a connect always re-pings the servers.
+  final int refreshSeconds;
+
+  /// The last fetched links.
+  final List<String> links;
+
+  /// When [links] were fetched: milliseconds since epoch.
+  final int fetchedAt;
+
+  /// The link picked for the current / next connection.
+  final String selected;
+
+  /// The default subscription shipped with the app.
+  static const defaultUrl =
+      'https://raw.githubusercontent.com/iampedii/whitedns-sub/refs/heads/main/base64.txt';
+
+  const RealtimeSettings({
+    this.url = defaultUrl,
+    this.refreshSeconds = 30,
+    this.links = const [],
+    this.fetchedAt = 0,
+    this.selected = '',
+  });
+
+  static RealtimeSettings parse(Object? value) {
+    final j = _map(value);
+    const d = RealtimeSettings();
+    return RealtimeSettings(
+      url: _str(j['url'], d.url),
+      refreshSeconds: _int(j['refreshSeconds'], d.refreshSeconds),
+      links: (j['links'] as List? ?? const []).whereType<String>().toList(),
+      fetchedAt: _int(j['fetchedAt'], d.fetchedAt),
+      selected: _str(j['selected'], d.selected),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'url': url,
+    'refreshSeconds': refreshSeconds,
+    'links': links,
+    'fetchedAt': fetchedAt,
+    'selected': selected,
+  };
+
+  bool get isConfigured => url.trim().isNotEmpty;
+}
+
 /// A direct VLESS + REALITY server (the VLESS Reality connection type).
 /// XDRIVE: a VLESS stream carried over Google Drive file storage. `server` is the Google front
 /// the transport dials (a real Google address on 443); the OAuth triple is a Google Cloud
@@ -1466,6 +1521,9 @@ class Profile {
   final TuicSettings tuic;
   final AnytlSettings anytls;
 
+  /// The Realtime subscription (live refresh + fastest-server pick). Private like [ssh].
+  final RealtimeSettings realtime;
+
   /// The saved chain proxies (Settings → Chain proxies); which one a connection uses is the
   /// device's choice (DeviceSettings.exitChains).
   final List<ChainProxy> chains;
@@ -1513,6 +1571,7 @@ class Profile {
     this.wireguard = const WireGuardSettings(),
     this.tuic = const TuicSettings(),
     this.anytls = const AnytlSettings(),
+    this.realtime = const RealtimeSettings(),
     this.chains = const [],
     this.fragments = const [Fragment()],
     this.udpNoises = defaultUdpNoises,
@@ -1536,6 +1595,7 @@ class Profile {
     wireguard: WireGuardSettings.parse(j['wireguard']),
     tuic: TuicSettings.parse(j['tuic']),
     anytls: AnytlSettings.parse(j['anytls']),
+    realtime: RealtimeSettings.parse(j['realtime']),
     chains: (j['chains'] as List? ?? const [])
         .map(ChainProxy.parse)
         .whereType<ChainProxy>()
@@ -1567,6 +1627,7 @@ class Profile {
     'wireguard': wireguard.toJson(),
     'tuic': tuic.toJson(),
     'anytls': anytls.toJson(),
+    'realtime': realtime.toJson(),
     'chains': chains.map((c) => c.toJson()).toList(),
     'fragments': fragments.map((f) => f.toJson()).toList(),
     'udpNoises': udpNoises.map((n) => n.toJson()).toList(),
@@ -1607,6 +1668,7 @@ class Profile {
     json.remove('xdrive');
     json.remove('tuic');
     json.remove('anytls');
+    json.remove('realtime');
     return json;
   }
 
@@ -1623,7 +1685,8 @@ class Profile {
       .updated('wireguard', wireguard.toJson())
       .updated('xdrive', xdrive.toJson())
       .updated('tuic', tuic.toJson())
-      .updated('anytls', anytls.toJson());
+      .updated('anytls', anytls.toJson())
+      .updated('realtime', realtime.toJson());
 
   /// A copy with [path] ("vless.ech.enabled") set to [value], re-validated.
   Profile updated(String path, Object? value) =>

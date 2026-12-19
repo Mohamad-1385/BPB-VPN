@@ -6,6 +6,7 @@ import 'other_cores.dart';
 import 'masque.dart';
 import 'server.dart';
 import 'serverless.dart';
+import 'subscription.dart';
 import 'warp.dart';
 import 'vless.dart';
 
@@ -41,6 +42,7 @@ Future<XrayBuild> buildConnection(
   if (mode == ConnectionMode.tuic || mode == ConnectionMode.anytls) {
     return buildSingbox(ctx);
   }
+  if (mode == ConnectionMode.realtime) return buildRealtime(ctx);
   if (mode.isDirectServer) return buildServerConnection(ctx);
 
   final worker = ctx.worker;

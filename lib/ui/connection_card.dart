@@ -3,6 +3,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../models/settings.dart';
 import '../services/chain_proxy.dart';
+import '../services/proxy_uri.dart';
 import '../services/my_ip.dart';
 import '../services/xray/models.dart';
 import '../state/app_state.dart';
@@ -36,7 +37,8 @@ class ConnectionCard extends StatelessWidget {
       ConnectionMode.reality ||
       ConnectionMode.wireguard ||
       ConnectionMode.xdrive ||
-      ConnectionMode.tuic => const ['TCP', 'UDP'],
+      ConnectionMode.tuic ||
+      ConnectionMode.realtime => const ['TCP', 'UDP'],
       ConnectionMode.anytls => const ['TCP'],
       _ => const [],
     },
@@ -273,9 +275,22 @@ class _ServerShortcut extends StatelessWidget {
       ConnectionMode.xdrive => (profile.xdrive.server, profile.xdrive.port),
       ConnectionMode.tuic => (profile.tuic.server, profile.tuic.port),
       ConnectionMode.anytls => (profile.anytls.server, profile.anytls.port),
+      ConnectionMode.realtime => _realtimeServer(profile),
       _ => ('', 0),
     };
     return server.trim().isEmpty ? 'Set up' : '${server.trim()}:$port';
+  }
+
+  /// The subscription's picked server (the fastest from the last live ping).
+  static (String, int) _realtimeServer(Profile profile) {
+    final link = profile.realtime.selected.trim();
+    if (link.isEmpty) return ('', 0);
+    try {
+      final p = ProxyUri.parse(link);
+      return (p.server, p.port);
+    } on FormatException {
+      return ('', 0);
+    }
   }
 
   @override
@@ -320,6 +335,7 @@ class _TypeSelector extends StatelessWidget {
     ConnectionMode.xdrive => 'XDRIVE',
     ConnectionMode.tuic => 'TUIC',
     ConnectionMode.anytls => 'AnyTLS',
+    ConnectionMode.realtime => 'SUB',
   };
 
   @override

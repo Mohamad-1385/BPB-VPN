@@ -19,6 +19,7 @@ void main() {
       ConnectionMode.xdrive,
       ConnectionMode.tuic,
       ConnectionMode.anytls,
+      ConnectionMode.realtime,
     ];
     for (final mode in direct) {
       expect(mode.isDirectServer, isTrue, reason: mode.name);

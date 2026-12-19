@@ -62,6 +62,7 @@ String _section(ConnectionMode mode) => switch (mode) {
   ConnectionMode.xdrive => 'xdrive',
   ConnectionMode.tuic => 'tuic',
   ConnectionMode.anytls => 'anytls',
+  ConnectionMode.realtime => 'realtime',
   _ => throw StateError('Not a direct server type: ${mode.name}'),
 };
 
@@ -292,6 +293,21 @@ List<_Field> _fields(ConnectionMode mode) => switch (mode) {
       helper: 'Empty uses the server address.',
     ),
   ],
+  ConnectionMode.realtime => const [
+    _Field(
+      'url',
+      'Subscription URL',
+      required: true,
+      helper: 'A base64 or plain list of share links; refreshed before every connect.',
+    ),
+    _Field(
+      'refreshSeconds',
+      'Refresh every (s)',
+      keyboard: TextInputType.number,
+      validate: _port,
+      helper: 'Minimum seconds between live refreshes (default 30).',
+    ),
+  ],
   _ => const <_Field>[],
 };
 
@@ -364,6 +380,7 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
       ConnectionMode.xdrive => profile.xdrive.toJson(),
       ConnectionMode.tuic => profile.tuic.toJson(),
       ConnectionMode.anytls => profile.anytls.toJson(),
+      ConnectionMode.realtime => profile.realtime.toJson(),
       _ => <String, dynamic>{},
     };
     final out = <String, Object?>{};
@@ -704,6 +721,7 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
                   ),
                 ),
               ),
+              if (_mode != ConnectionMode.realtime) ...[
               const SizedBox(height: 16),
               const SectionHeader('Import'),
               Card(
@@ -764,7 +782,8 @@ class _ServerConfigPageState extends State<ServerConfigPage> {
                     ],
                   ),
                 ),
-              ),
+              ),              ],
+
             ],
           ),
         ),
