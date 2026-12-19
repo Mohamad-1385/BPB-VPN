@@ -158,6 +158,9 @@ class BpbVpnService : VpnService() {
             CoreManager.controller.configureSSH(options.sshConfig ?: "").let { error ->
                 if (error.isNotEmpty()) throw IllegalStateException(error)
             }
+            CoreManager.controller.configureSingbox(options.singboxConfig ?: "").let { error ->
+                if (error.isNotEmpty()) throw IllegalStateException(error)
+            }
 
             if (options.proxyOnly) {
                 // Proxy mode: no TUN device; fd 0 tells the library not to use one.

@@ -167,6 +167,7 @@ class MainActivity : FlutterActivity() {
                         torCustomBridges = call.argument<List<String>>("torCustomBridges") ?: emptyList(),
                         psiphonConfig = call.argument<String>("psiphonConfig"),
                         sshConfig = call.argument<String>("sshConfig"),
+                        singboxConfig = call.argument<String>("singboxConfig"),
                         browserDialer = call.argument<Boolean>("browserDialer") ?: false,
                         verifyConnection = call.argument<Boolean>("verifyConnection") ?: false,
                     )

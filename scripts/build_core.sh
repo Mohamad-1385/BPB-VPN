@@ -7,6 +7,10 @@ cd "$(dirname "$0")/../core"
 
 export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Set ANDROID_HOME to the Android SDK}}"
 export ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)}"
+
+# sing-box (TUIC / AnyTLS helper of the Xray runner): pinned, then tidy so go.sum is complete.
+go get github.com/sagernet/sing-box@v1.14.10
+go mod tidy
 OUT=../android/app/libs/core.aar
 
 # gomobile and gobind at go.mod's version, in a local bin directory; gomobile also runs javac

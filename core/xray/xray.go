@@ -26,6 +26,7 @@ import (
 	"bpb/core/networking"
 	"bpb/core/scanner"
 	sshproxy "bpb/core/ssh"
+	"bpb/core/singbox"
 	applog "github.com/xtls/xray-core/app/log"
 	commlog "github.com/xtls/xray-core/common/log"
 	xnet "github.com/xtls/xray-core/common/net"
@@ -213,6 +214,8 @@ type Controller struct {
 	stats            stats.Manager
 	sshConfig        string
 	sshServer        *sshproxy.Server
+	singboxConfig    string
+	singboxInstance  *singbox.Instance
 	probeOutboundTag string
 }
 
@@ -314,6 +317,18 @@ func (c *Controller) ConfigureSSH(configJSON string) string {
 	return ""
 }
 
+// ConfigureSingbox sets or clears the sing-box settings (TUIC / AnyTLS) for the next Start
+// call. The box runs in this process and is stopped with the controller.
+func (c *Controller) ConfigureSingbox(configJSON string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.instance != nil {
+		return "cannot change sing-box settings while Xray is running"
+	}
+	c.singboxConfig = configJSON
+	return ""
+}
+
 // Start starts an instance from the JSON config, with the TUN device tunFd (0: none, for proxy
 // mode). Does nothing while one is running.
 func (c *Controller) Start(config string, tunFd int32) error {
@@ -353,13 +368,24 @@ func (c *Controller) Start(config string, tunFd int32) error {
 			return fmt.Errorf("SSH Failed: %w", err)
 		}
 	}
+	var singboxInstance *singbox.Instance
+	if c.singboxConfig != "" {
+		singboxInstance, err = singbox.StartJSON(c.singboxConfig)
+		if err != nil {
+			instance.Close()
+			sshServer.Stop()
+			return fmt.Errorf("sing-box failed: %w", err)
+		}
+	}
 	if err := instance.Start(); err != nil {
 		instance.Close()
 		sshServer.Stop()
+		singboxInstance.Stop()
 		return fmt.Errorf("startup failed: %w", err)
 	}
 	c.instance = instance
 	c.sshServer = sshServer
+	c.singboxInstance = singboxInstance
 	c.probeOutboundTag = probeOutboundTag
 	c.stats, _ = instance.GetFeature(stats.ManagerType()).(stats.Manager)
 	started = true
@@ -370,7 +396,7 @@ func (c *Controller) Start(config string, tunFd int32) error {
 func (c *Controller) Stop() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.instance == nil && c.sshServer == nil {
+	if c.instance == nil && c.sshServer == nil && c.singboxInstance == nil {
 		return nil
 	}
 	var err error
@@ -382,6 +408,10 @@ func (c *Controller) Stop() error {
 	if c.sshServer != nil {
 		c.sshServer.Stop()
 		c.sshServer = nil
+	}
+	if c.singboxInstance != nil {
+		c.singboxInstance.Stop()
+		c.singboxInstance = nil
 	}
 	releaseCore()
 	return err
