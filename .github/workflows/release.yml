@@ -165,7 +165,28 @@ jobs:
             echo "::warning::Release signing secrets are missing; signing with the debug key so the APKs are still produced. Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD in GitHub Settings > Secrets and variables > Actions for a release-key build."
           fi
           mkdir -p dist
-          flutter build apk --release --split-per-abi --no-pub
+          # Gradle reads flutter.sdk from android/local.properties; write it
+          # ourselves if the tool hasn't yet, so a cold checkout can't die on
+          # "flutter.sdk not set in local.properties".
+          if ! grep -q '^flutter.sdk=' android/local.properties 2>/dev/null; then
+            printf 'flutter.sdk=%s\n' "$HOME/flutter" > android/local.properties
+          fi
+          # Every build's output is kept and its failure reasons annotated:
+          # the job logs live on storage this runner can't fetch back.
+          run_build() {
+            local desc="$1"; shift
+            set +e
+            "$@" 2>&1 | tee build.log
+            local st=$?
+            set -e
+            if [ $st -ne 0 ]; then
+              grep -E "FAILURE:|What went wrong|error:|Error:|Exception|Could not|Caused by:|e: file|Try:" build.log \
+                | head -40 | sed 's/^/::error::/' || true
+              echo "::error::$desc failed (exit $st)"
+            fi
+            return $st
+          }
+          run_build "split-per-abi APK build" flutter build apk --release --split-per-abi --no-pub
           for abi in arm64-v8a armeabi-v7a x86_64; do
             apk="build/app/outputs/flutter-apk/app-$abi-release.apk"
             if [ ! -s "$apk" ]; then
@@ -175,7 +196,7 @@ jobs:
             cp "$apk" "dist/bpb-$VERSION-$abi.apk"
           done
 
-          flutter build apk --release --no-pub
+          run_build "universal APK build" flutter build apk --release --no-pub
           apk="build/app/outputs/flutter-apk/app-release.apk"
           if [ ! -s "$apk" ]; then
             echo "::error::Expected universal APK was not created: $apk"
