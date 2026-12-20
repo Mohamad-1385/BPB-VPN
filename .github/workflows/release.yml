@@ -46,11 +46,15 @@ jobs:
           go-version: stable
           cache: false
 
-      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
-        with:
-          flutter-version: 3.47.7
-          channel: stable
-          cache: true
+      # Flutter installed directly: the shared setup action nests an unpinned
+      # actions/cache step, which this repository's pinned-actions policy rejects.
+      - name: Install Flutter 3.47.7
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch 3.47.7 https://github.com/flutter/flutter.git "$HOME/flutter"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/flutter/bin:$PATH"
+          flutter --version
 
       - name: Psiphon tunnel core (built from source with the NDK)
         env:
