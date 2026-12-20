@@ -455,6 +455,7 @@ class AppState extends ChangeNotifier {
     _stateSub?.cancel();
     _trafficTimer?.cancel();
     _guardTimer?.cancel();
+    _pickWatchdog?.cancel();
     _lanTimer?.cancel();
     traffic.dispose();
     super.dispose();
@@ -604,7 +605,7 @@ class AppState extends ChangeNotifier {
     final wasConnected = status == VpnStatus.connected;
     final sameSession = connectedAt != null && connectedAt == event.connectedAt;
     status = event.status;
-    error = event.error;
+    error = event.error ?? _pendingError;
     connectedAt = event.connectedAt;
     exitDetail = event.detail;
     if (error != null && error!.contains(_sshKeyChanged) && profile.ssh.hostKey.isNotEmpty) {
@@ -615,6 +616,9 @@ class AppState extends ChangeNotifier {
     }
     if (status == VpnStatus.connected) {
       _startTrafficTimer();
+      _pickWatchdog?.cancel();
+      _pickWatchdog = null;
+      _pickFails = 0;
       final guardMode = startModeForGuard;
       if (guardMode != null) _startPathGuardSupervisor(guardMode);
       if (!wasConnected && !sameSession) {
@@ -632,6 +636,10 @@ class AppState extends ChangeNotifier {
       _trafficTimer?.cancel();
       _guardTimer?.cancel();
       _guardTimer = null;
+      if (status == VpnStatus.disconnected) {
+        _pickWatchdog?.cancel();
+        _pickWatchdog = null;
+      }
       upSpeed = downSpeed = 0;
       _publishTraffic();
       if (status == VpnStatus.disconnected) {
@@ -738,6 +746,8 @@ class AppState extends ChangeNotifier {
   Future<void> connect() async {
     if (isBusy) return;
     error = null;
+    _pendingError = null;
+    _pickFails = 0;
     status = VpnStatus.connecting;
     notifyListeners();
     try {
@@ -929,10 +939,18 @@ class AppState extends ChangeNotifier {
   }
 
   /// Realtime / DNS Path / Premium / Auto: fetch, then ping down to the pick.
+  /// When not a single server answers the sweep the connect fails here: a dead
+  /// pick must never reach the tunnel, where it would sit on "Connecting" while
+  /// the service retries a server that was dead from the start.
   Future<void> _prepareRealtime() async {
     final links = await _subscriptionLinks();
     final best = await _fastestRealtime(links);
-    if (best != null && best != profile.realtime.selected) {
+    if (best == null) {
+      throw StateError(
+        'No subscription server answered the ping. Check your connection and try again.',
+      );
+    }
+    if (best != profile.realtime.selected) {
       write('realtime.selected', best);
     }
   }
@@ -942,7 +960,7 @@ class AppState extends ChangeNotifier {
   /// refreshes in the background for the next connect and Premium's pool.
   Future<void> _prepareInstant() async {
     final links = await _subscriptionLinks();
-    final candidates = await _inExitRegion(links);
+    final candidates = await _aliveCandidates(links);
     var pick = profile.realtime.selected;
     if (!candidates.contains(pick)) pick = candidates.first;
     if (pick != profile.realtime.selected) {
@@ -957,7 +975,12 @@ class AppState extends ChangeNotifier {
       throw StateError('The built-in server pool is empty.');
     }
     final best = await _fastestRealtime(builtinPool);
-    if (best != null && best != profile.realtime.selected) {
+    if (best == null) {
+      throw StateError(
+        'No built-in server answered the ping. Check your connection and try again.',
+      );
+    }
+    if (best != profile.realtime.selected) {
       write('realtime.selected', best);
     }
   }
@@ -981,12 +1004,28 @@ class AppState extends ChangeNotifier {
     return filtered.isEmpty ? links : filtered;
   }
 
+  /// [links] minus this session's failed picks: servers that pinged fine but
+  /// never came up in the tunnel are dropped until the pool would empty (then
+  /// the blacklist clears rather than bricking the connect).
+  Future<List<String>> _aliveCandidates(List<String> links) async {
+    final list = await _inExitRegion(links);
+    if (_pickBlacklist.isEmpty) return list;
+    final kept = [
+      for (final l in list)
+        if (!_pickBlacklist.contains(l)) l,
+    ];
+    if (kept.isEmpty) _pickBlacklist.clear();
+    return kept.isEmpty ? list : kept;
+  }
+
   /// The fastest of [links]: samples younger than 15 s are reused, the rest are
   /// pinged live; the top eight become `realtime.ranked` (Premium's pool and the
-  /// path-guard's targets). Falls back to the first link when nothing answers.
+  /// path-guard's targets) - dead servers drop out of every list. Null when not
+  /// a single server answers (after one immediate re-sweep): the caller fails
+  /// the connect instead of dialing a server that didn't respond.
   Future<String?> _fastestRealtime(List<String> links) async {
-    final candidates = await _inExitRegion(links);
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final candidates = await _aliveCandidates(links);
+    var now = DateTime.now().millisecondsSinceEpoch;
     const ttl = 15000;
     final fresh = <String, int>{};
     final stale = <String>[];
@@ -1005,18 +1044,79 @@ class AppState extends ChangeNotifier {
       );
       fresh.addAll(pinged);
     }
+    if (fresh.isEmpty && stale.isNotEmpty) {
+      // Nothing answered - a blip, or the whole list went dark. One more sweep
+      // before giving up, so a momentary hiccup doesn't fail the connect.
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      now = DateTime.now().millisecondsSinceEpoch;
+      final again = await Subscription.pingAll(stale);
+      again.forEach(
+        (link, ms) => _realtimePingCache[link] = (ms: ms, at: now),
+      );
+      fresh.addAll(again);
+    }
     final alive = {for (final l in candidates) if (fresh.containsKey(l)) l};
     _realtimePingCache.removeWhere((link, _) => !alive.contains(link));
+    if (alive.isEmpty) return null;
     final ranked = [
       for (final e in (fresh.entries.toList()
             ..sort((a, b) => a.value.compareTo(b.value)))
           .take(8))
         e.key,
     ];
-    if (ranked.isNotEmpty && !listEquals(ranked, profile.realtime.ranked)) {
+    if (!listEquals(ranked, profile.realtime.ranked)) {
       write('realtime.ranked', ranked);
     }
-    return Subscription.fastest(fresh) ?? candidates.first;
+    return ranked.first;
+  }
+
+  /// Single-pick subscription servers that failed the connection check this
+  /// session: dropped from every candidate list until the pool would empty.
+  final _pickBlacklist = <String>{};
+
+  /// A message a stop must carry to the UI (native events keep clearing
+  /// [error] with their own, usually empty, value).
+  String? _pendingError;
+
+  Timer? _pickWatchdog;
+  var _pickFails = 0;
+
+  /// The types that dial exactly one prepared server (no balancer watching it):
+  /// a pick that hasn't come up within [pickGrace] is dead - blacklist it and
+  /// reconnect onto the next ping-alive server.
+  static const _singlePickModes = {
+    ConnectionMode.realtime,
+    ConnectionMode.dnsPath,
+    ConnectionMode.instant,
+    ConnectionMode.free,
+  };
+
+  /// How long a single pick has to pass the connection check. Static (not
+  /// final) so tests can shorten it, like [Subscription.pinger].
+  static Duration pickGrace = const Duration(seconds: 20);
+
+  static const _pickMaxFails = 3;
+
+  void _armPickWatchdog() {
+    _pickWatchdog?.cancel();
+    _pickWatchdog = Timer(pickGrace, () async {
+      _pickWatchdog = null;
+      if (status != VpnStatus.connecting) return;
+      final dead = profile.realtime.selected.trim();
+      if (dead.isEmpty) return;
+      _pickBlacklist.add(dead);
+      if (++_pickFails >= _pickMaxFails) {
+        _pendingError =
+            'The subscription servers failed the connection check. '
+            'Try again, or pick another Location.';
+        await VpnChannel.stop();
+        status = VpnStatus.disconnected;
+        error = _pendingError;
+        notifyListeners();
+        return;
+      }
+      await reconnect();
+    });
   }
 
   Future<void> _start() async {
@@ -1108,6 +1208,12 @@ class AppState extends ChangeNotifier {
     // The pick above is part of this session now; don't offer a stale "reconnect".
     needsReconnect = false;
     startModeForGuard = startMode;
+    if (_singlePickModes.contains(startMode)) {
+      _armPickWatchdog();
+    } else {
+      _pickWatchdog?.cancel();
+      _pickWatchdog = null;
+    }
   }
 
   bool renewingWarp = false;

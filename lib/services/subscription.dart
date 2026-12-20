@@ -101,7 +101,7 @@ class Subscription {
   static Future<Map<String, int>> pingAll(
     List<String> links, {
     Duration timeout = const Duration(milliseconds: 1200),
-    int concurrency = 64,
+    int concurrency = 128,
   }) async {
     final results = <String, int>{};
     for (var i = 0; i < links.length; i += concurrency) {
@@ -109,7 +109,13 @@ class Subscription {
       await Future.wait(chunk.map((link) async {
         final endpoint = endpointOf(link);
         if (endpoint == null) return;
-        final ms = await pinger(endpoint.$1, endpoint.$2, timeout);
+        // A hard deadline around the whole attempt: Socket.connect's own
+        // timeout does not cover DNS resolution, and a hung lookup would
+        // otherwise stall the sweep - and the connect - forever.
+        final ms = await pinger(endpoint.$1, endpoint.$2, timeout).timeout(
+          timeout + const Duration(seconds: 2),
+          onTimeout: () => null,
+        );
         if (ms != null) results[link] = ms;
       }));
     }

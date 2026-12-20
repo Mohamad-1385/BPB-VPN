@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -89,6 +90,26 @@ void main() {
     expect(rtt.keys, {vlessLink, ssLink});
     expect(Subscription.fastest(rtt), ssLink);
     expect(await Subscription.fastestLink(const []), isNull);
+  });
+
+  test('pingAll bounds a hung server instead of stalling the sweep', () async {
+    final previous = Subscription.pinger;
+    addTearDown(() => Subscription.pinger = previous);
+    final hang = Completer<int?>();
+    Subscription.pinger = (host, port, timeout) async {
+      // A lookup that never answers: Socket.connect's timeout can't see it,
+      // so pingAll's own deadline has to.
+      if (host == '10.0.0.9') return hang.future;
+      return 7;
+    };
+    const hungLink =
+        'vless://6f0c3d7e-1b2a-4c5d-8e9f-0a1b2c3d4e5f@10.0.0.9:443#h';
+    final rtt = await Subscription.pingAll(
+      [hungLink, ssLink],
+      timeout: const Duration(milliseconds: 40),
+    );
+    expect(rtt.keys, unorderedEquals([ssLink]));
+    expect(rtt[ssLink], 7);
   });
 
   test('profile: realtime settings round-trip sparsely and never export', () {
