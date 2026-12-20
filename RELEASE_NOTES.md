@@ -1,4 +1,29 @@
-# ✨ Aether 1.8.0 — Auto & Premium, Location that lands
+# ✨ Aether 1.8.1 — subscription connects that actually connect
+
+A focused fix for Realtime Sub and DNS Path: both could pick a dead server
+and sit on "Connecting" forever. The connect path is now decisive.
+
+## 🔎 The ping decides before anything is dialed
+
+- Every server is pinged before the tunnel starts (with a hard per-server
+  deadline, so a stuck lookup drops that server instead of freezing the
+  whole connect).
+- **Servers that don't answer are dropped** from the pick, the ranking and
+  Premium's pool. If nothing answers at all, one immediate re-sweep runs and
+  then the connect fails with a clear message — a dead server is never
+  handed to the tunnel.
+
+## ⚕️ Dead picks heal themselves
+
+- After connecting, if the tunnel hasn't come up within 20 seconds, the pick
+  is declared dead, **blacklisted for this session** and the app reconnects
+  onto the next ping-alive server — up to three tries, then a clean stop
+  with "failed the connection check" instead of an endless Connecting.
+- Realtime Sub, DNS Path, Instant and Free all ride this path (Premium and
+  Auto keep their balancer + path guard).
+
+
+## 📜 Earlier: Aether 1.8.0 — Auto & Premium, Location that lands
 
 Four new press-connect connection types, a Location picker that finally takes
 you where you click, and Psiphon that never hangs on a region without servers.
