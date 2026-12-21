@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-import '../models/settings.dart';
 import '../services/cloudflare_api.dart';
 import '../state/app_state.dart';
-import 'chip_menu.dart';
 import 'config_view_page.dart';
 import 'connection_card.dart';
 import 'format.dart';
@@ -56,15 +54,6 @@ class HomePage extends StatelessWidget {
           ],
         ),
         actions: [
-          // VPN: the whole device; Proxy: only apps set to use the local SOCKS/HTTP proxy.
-          ChipMenu(
-            values: AppMode.values,
-            selected: state.device.appMode,
-            label: (v) => v == AppMode.proxy ? 'Proxy mode' : 'VPN mode',
-            onSelected: state.setAppMode,
-            enabled: !state.isBusy,
-          ),
-          const SizedBox(width: 4),
           IconButton(
             tooltip: 'Logs',
             icon: const Icon(Symbols.bug_report_rounded),

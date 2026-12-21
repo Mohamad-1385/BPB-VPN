@@ -400,6 +400,13 @@ class BpbVpnService : VpnService() {
                 }
                 scheduleVerification(result.delayMs)
             }
+            VerificationState.Result.GiveUp -> {
+                Log.w(TAG, "Connection check never passed; giving up", failure)
+                fail(
+                    "The connection check failed. The server may be down - " +
+                        "try again, or pick another type / Location."
+                )
+            }
         }
     }
 

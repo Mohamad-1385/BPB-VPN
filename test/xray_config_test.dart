@@ -342,6 +342,23 @@ void main() {
     expect(config.config['routing']['domainStrategy'], 'IPIfNonMatch');
   });
 
+  test('DNS Path opens everything by default: fake-SNI wrappers and fragments',
+      () async {
+    expect(const ServerlessDnsSettings().fakeSniServers, isTrue);
+    expect(const ServerlessSettings().fragments, hasLength(4));
+    final config = (await builder({}).build(ConnectionMode.serverless)).config;
+    final outbounds = (config['outbounds'] as List).cast<Map>();
+    expect(
+      outbounds.any((o) => '${o['tag']}'.startsWith('tls-wrapper-')),
+      isTrue,
+      reason: 'the fake-SNI DoH wrappers ride by default',
+    );
+    final proxy = outbounds.firstWhere((o) => o['tag'] == 'proxy');
+    final tcp =
+        ((proxy['streamSettings'] as Map)['finalmask'] as Map)['tcp'] as List;
+    expect(tcp, isNotEmpty, reason: 'DNS Path fragments like Packet mode');
+  });
+
   test(
     'Serverless Packet routes Psiphon connections through its proxy',
     () async {

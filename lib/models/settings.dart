@@ -234,7 +234,9 @@ class ServerlessDnsSettings {
     this.testUrl = defaultTestUrl,
     this.customServers = const [],
     this.servers = const [],
-    this.fakeSniServers = false,
+    // The fake-SNI DoH wrappers are on by default: SNI-based DNS blocking
+    // must not decide whether DNS Path opens.
+    this.fakeSniServers = true,
   });
 
   static ServerlessDnsSettings parse(Object? v) {
@@ -271,6 +273,7 @@ enum FragmentPackets {
   tlsHello('tlsHello', 'tlshello'),
   first1('1-1', '1-1'),
   first2('1-2', '1-2'),
+  first2_4('2-4', '2-4'),
   first3('1-3', '1-3'),
   first5('1-5', '1-5');
 
@@ -691,8 +694,43 @@ class ServerlessSettings {
   final ServerlessDnsSettings dnsSettings;
 
   const ServerlessSettings({
-    this.fragments = const [Fragment()],
-    this.udpNoises = Profile.defaultUdpNoises,
+    // The four-stage chain that still beats a DPI which reassembles plain TCP
+    // fragments (the published 2026 field config for Iran): the ClientHello in
+    // 6-byte pieces, a first packet delayed past the DPI's patience, then
+    // every later packet split to the bone.
+    this.fragments = const [
+      Fragment(
+        packets: FragmentPackets.tlsHello,
+        lengths: [Range.single(6)],
+        delays: [Range.single(0)],
+      ),
+      Fragment(
+        packets: FragmentPackets.first1,
+        lengths: [Range.single(130)],
+        delays: [Range.single(560)],
+      ),
+      Fragment(
+        packets: FragmentPackets.first2_4,
+        lengths: [Range.single(1)],
+        delays: [Range.single(4)],
+      ),
+      Fragment(
+        packets: FragmentPackets.first1,
+        lengths: [Range.single(1)],
+        delays: [Range.single(4)],
+      ),
+    ],
+    // Plus a batch of full-size noise: UDP/443 probing gets drowned in
+    // realistic-looking packets instead of answering the probe.
+    this.udpNoises = const [
+      ...Profile.defaultUdpNoises,
+      UdpNoise(
+        type: NoiseType.rand,
+        size: Range(1200, 1250),
+        count: 6,
+        delay: Range.single(10),
+      ),
+    ],
     this.udpNoiseReset = Profile.defaultUdpNoiseReset,
     this.dnsSettings = const ServerlessDnsSettings(),
   });

@@ -134,4 +134,58 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     },
   );
+
+  test(
+    'a Location whose servers are all dead still connects via the pool',
+    () async {
+      final previousPinger = Subscription.pinger;
+      addTearDown(() => Subscription.pinger = previousPinger);
+      // The chosen country (NZ, 14.1.32.0/19 in the geo table) never answers;
+      // every other server in the pool does.
+      Subscription.pinger = (host, port, timeout) async =>
+          host == '14.1.32.1' ? null : 30;
+      final calls = mockCore();
+
+      final state = await ready(
+        profile: profileWith([
+          'vless://6f0c3d7e-1b2a-4c5d-8e9f-0a1b2c3d4e5f@14.1.32.1:443'
+              '?security=reality&type=tcp&sni=cloudflare.com&pbk=pbk&sid=01#nz',
+          vlessLink,
+        ]),
+      );
+      state.setMode(ConnectionMode.realtime);
+      state.setExitRegion('NZ');
+
+      await state.connect();
+
+      // The Location's own slice was tried first and came back dead, so the
+      // pick fell back to the rest of the pool: a picked Location connects.
+      expect(state.error, isNull);
+      expect(state.profile.realtime.selected, vlessLink);
+      expect(calls.where((c) => c == 'start'), hasLength(1));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    },
+  );
+
+  test('the cut Auto / Instant / Free picks land on Premium', () async {
+    final previousPinger = Subscription.pinger;
+    addTearDown(() => Subscription.pinger = previousPinger);
+    Subscription.pinger = (host, port, timeout) async => 30;
+
+    final state = await ready(profile: profileWith([vlessLink]));
+    for (final legacy in const [
+      ConnectionMode.auto,
+      ConnectionMode.instant,
+      ConnectionMode.free,
+    ]) {
+      state.setMode(legacy);
+      expect(state.mode, ConnectionMode.premium, reason: legacy.name);
+    }
+    // The Aether family is one type now, and it leads the list.
+    expect(state.availableModes, isNot(contains(ConnectionMode.auto)));
+    expect(state.availableModes, isNot(contains(ConnectionMode.instant)));
+    expect(state.availableModes, isNot(contains(ConnectionMode.free)));
+    expect(state.availableModes.first, ConnectionMode.premium);
+    expect(state.availableModes, contains(ConnectionMode.dnsPath));
+  });
 }

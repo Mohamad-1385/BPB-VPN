@@ -105,12 +105,20 @@ outbound.Vless _xdrive(XrayContext ctx, String s) {
 }
 
 /// Socket options for dialing the server: a domain needs the local DNS (UseIP) and prefers the
-/// faster address family; an IP is dialed as it is.
+/// faster address family; an IP is dialed as it is. Every dial asks for TCP Fast Open (the
+/// app's default switch, [VlessSettings.enableTcpFastOpen]): the handshake data rides the
+/// SYN, so each connection starts one RTT earlier.
 Sockopt? _dial(XrayContext ctx, String server, {bool udp = false}) {
-  if (!isDomain(server)) return null;
+  if (udp) {
+    return isDomain(server) ? const Sockopt(domainStrategy: 'UseIP') : null;
+  }
+  if (!isDomain(server)) {
+    return Sockopt(tcpFastOpen: ctx.vless.enableTcpFastOpen);
+  }
   return Sockopt(
     domainStrategy: 'UseIP',
-    happyEyeballs: udp ? null : HappyEyeballs(prioritizeIPv6: ctx.general.preferIpv6),
+    tcpFastOpen: ctx.vless.enableTcpFastOpen,
+    happyEyeballs: HappyEyeballs(prioritizeIPv6: ctx.general.preferIpv6),
   );
 }
 

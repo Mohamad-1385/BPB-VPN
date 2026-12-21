@@ -217,12 +217,10 @@ class AppState extends ChangeNotifier {
   List<ConnectionMode> get availableModes => [
     for (final m in const [
       ConnectionMode.worker,
-      // The zero-config family first: Auto always connects (subscription, then
-      // Psiphon), the rest ride the same prepared subscription pool.
-      ConnectionMode.auto,
+      // One zero-config type: Premium rides the prepared subscription pool —
+      // the fastest of the family. Auto / Instant / Free were cut (the same
+      // pool, the same servers); stored picks migrate to Premium in [mode].
       ConnectionMode.premium,
-      ConnectionMode.instant,
-      ConnectionMode.free,
       ConnectionMode.realtime,
       ConnectionMode.dnsPath,
       ConnectionMode.masque,
@@ -266,9 +264,18 @@ class AppState extends ChangeNotifier {
 
   /// The chosen type, or the first available one when it can't be used (yet).
   ConnectionMode get mode {
-    final chosen =
+    var chosen =
         ConnectionMode.values.asNameMap()[device.connectionType] ??
         ConnectionMode.worker;
+    // Auto / Instant / Free were cut (they ride Premium's pool): a stored pick
+    // from an older install lands on Premium instead of the first entry.
+    chosen = switch (chosen) {
+      ConnectionMode.auto ||
+      ConnectionMode.instant ||
+      ConnectionMode.free =>
+        ConnectionMode.premium,
+      _ => chosen,
+    };
     final available = availableModes;
     return available.contains(chosen) ? chosen : available.first;
   }
@@ -401,6 +408,9 @@ class AppState extends ChangeNotifier {
     _stored = Profile.fromJson(_decodeMap(_prefs.getString(_kProfile)))
         .updated('vless', null);
     device = DeviceSettings.fromJson(_decodeMap(_prefs.getString(_kDevice)));
+    // The VPN / Proxy toggle was cut from the home page: an install left in
+    // Proxy mode would have no way back, so it returns to VPN on startup.
+    if (device.appMode == AppMode.proxy) setAppMode(AppMode.vpn);
     // The Location menu's working options (best-effort; the full menu shows
     // until these land). Read `_stored`, not [profile]: touching the getter
     // this early caches a profile built before the Cloudflare accounts load —
@@ -619,6 +629,8 @@ class AppState extends ChangeNotifier {
       _pickWatchdog?.cancel();
       _pickWatchdog = null;
       _pickFails = 0;
+      _workerWatchdog?.cancel();
+      _workerWatchdog = null;
       final guardMode = startModeForGuard;
       if (guardMode != null) _startPathGuardSupervisor(guardMode);
       if (!wasConnected && !sameSession) {
@@ -639,6 +651,8 @@ class AppState extends ChangeNotifier {
       if (status == VpnStatus.disconnected) {
         _pickWatchdog?.cancel();
         _pickWatchdog = null;
+        _workerWatchdog?.cancel();
+        _workerWatchdog = null;
       }
       upSpeed = downSpeed = 0;
       _publishTraffic();
@@ -748,6 +762,7 @@ class AppState extends ChangeNotifier {
     error = null;
     _pendingError = null;
     _pickFails = 0;
+    _workerTries = 0;
     status = VpnStatus.connecting;
     notifyListeners();
     try {
@@ -1007,24 +1022,43 @@ class AppState extends ChangeNotifier {
   /// [links] minus this session's failed picks: servers that pinged fine but
   /// never came up in the tunnel are dropped until the pool would empty (then
   /// the blacklist clears rather than bricking the connect).
-  Future<List<String>> _aliveCandidates(List<String> links) async {
-    final list = await _inExitRegion(links);
-    if (_pickBlacklist.isEmpty) return list;
+  List<String> _sessionAlive(List<String> links) {
+    if (_pickBlacklist.isEmpty) return links;
     final kept = [
-      for (final l in list)
+      for (final l in links)
         if (!_pickBlacklist.contains(l)) l,
     ];
     if (kept.isEmpty) _pickBlacklist.clear();
-    return kept.isEmpty ? list : kept;
+    return kept.isEmpty ? links : kept;
   }
 
-  /// The fastest of [links]: samples younger than 15 s are reused, the rest are
+  /// [links] limited to the chosen Location's country, then minus this
+  /// session's failed picks.
+  Future<List<String>> _aliveCandidates(List<String> links) async =>
+      _sessionAlive(await _inExitRegion(links));
+
+  /// The pick for [links]: the fastest of the Location's slice of the pool,
+  /// falling back to the whole pool when that slice is dead — a picked Location
+  /// must still connect (filter first, fallback second, like Psiphon). Null only
+  /// when not a single server in the whole pool answers.
+  Future<String?> _fastestRealtime(List<String> links) async {
+    final candidates = await _aliveCandidates(links);
+    final best = await _fastestAmong(candidates);
+    if (best != null || device.exitRegion.isEmpty) return best;
+    // The chosen Location's own servers are all dead (its slice of the pool
+    // answered nothing): fall back to the rest of the pool so a picked
+    // Location still connects — filter first, fallback second, like Psiphon.
+    final full = _sessionAlive(links);
+    if (listEquals(full, candidates)) return best;
+    return _fastestAmong(full);
+  }
+
+  /// The fastest of [candidates]: samples younger than 15 s are reused, the rest are
   /// pinged live; the top eight become `realtime.ranked` (Premium's pool and the
   /// path-guard's targets) - dead servers drop out of every list. Null when not
   /// a single server answers (after one immediate re-sweep): the caller fails
   /// the connect instead of dialing a server that didn't respond.
-  Future<String?> _fastestRealtime(List<String> links) async {
-    final candidates = await _aliveCandidates(links);
+  Future<String?> _fastestAmong(List<String> candidates) async {
     var now = DateTime.now().millisecondsSinceEpoch;
     const ttl = 15000;
     final fresh = <String, int>{};
@@ -1087,8 +1121,6 @@ class AppState extends ChangeNotifier {
   static const _singlePickModes = {
     ConnectionMode.realtime,
     ConnectionMode.dnsPath,
-    ConnectionMode.instant,
-    ConnectionMode.free,
   };
 
   /// How long a single pick has to pass the connection check. Static (not
@@ -1115,6 +1147,41 @@ class AppState extends ChangeNotifier {
         notifyListeners();
         return;
       }
+      await reconnect();
+    });
+  }
+
+  Timer? _workerWatchdog;
+  var _workerTries = 0;
+
+  /// The variants a stuck Worker connect cycles through: the native connection
+  /// check has to pass within [workerGrace], or the next variant of the same
+  /// worker gets its turn — Normal → Fragment → Browser Dialer — before the
+  /// service's own give-up message lands. Static so tests can shorten it,
+  /// like [pickGrace].
+  static Duration workerGrace = const Duration(seconds: 35);
+
+  static const _workerVariantOrder = [
+    ConnectionVariant.normal,
+    ConnectionVariant.fragment,
+    ConnectionVariant.browserDialer,
+  ];
+
+  void _armWorkerWatchdog() {
+    _workerWatchdog?.cancel();
+    _workerWatchdog = Timer(workerGrace, () async {
+      _workerWatchdog = null;
+      if (status != VpnStatus.connecting) return;
+      if (_workerTries >= _workerVariantOrder.length - 1) {
+        // Every variant had its turn; the service's connection check gives up
+        // on its own and reports why — don't shadow it with a second error.
+        return;
+      }
+      _workerTries++;
+      final current = _workerVariantOrder.indexOf(variant);
+      setVariant(
+        _workerVariantOrder[(current + 1) % _workerVariantOrder.length],
+      );
       await reconnect();
     });
   }
@@ -1213,6 +1280,12 @@ class AppState extends ChangeNotifier {
     } else {
       _pickWatchdog?.cancel();
       _pickWatchdog = null;
+    }
+    if (startMode == ConnectionMode.worker) {
+      _armWorkerWatchdog();
+    } else {
+      _workerWatchdog?.cancel();
+      _workerWatchdog = null;
     }
   }
 
