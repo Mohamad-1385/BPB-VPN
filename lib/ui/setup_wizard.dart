@@ -12,6 +12,7 @@ import '../services/net_errors.dart';
 import '../services/vpn_channel.dart';
 import '../state/app_state.dart';
 import 'cf_accounts_page.dart';
+import 'theme.dart';
 
 const _signUpUrl = 'https://dash.cloudflare.com/sign-up';
 
@@ -67,7 +68,9 @@ class _SetupWizardState extends State<SetupWizard> {
         if (!didPop) _back();
       },
       child: Scaffold(
-        body: SafeArea(
+        backgroundColor: Colors.transparent,
+        body: AuroraBackground(
+          child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
             child: Column(
@@ -126,6 +129,7 @@ class _SetupWizardState extends State<SetupWizard> {
               ],
             ),
           ),
+          ),
         ),
       ),
     );
@@ -166,7 +170,16 @@ class _StepLayout extends StatelessWidget {
   final String title;
   final List<Widget> children;
   final List<Widget> buttons;
-  const _StepLayout({required this.icon, required this.title, required this.children, required this.buttons});
+
+  /// Rendered instead of [icon] when set — the welcome step shows the app mark.
+  final Widget? mark;
+  const _StepLayout({
+    required this.icon,
+    required this.title,
+    required this.children,
+    required this.buttons,
+    this.mark,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -179,7 +192,11 @@ class _StepLayout extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(icon, size: 40, color: theme.colorScheme.primary),
+                if (mark != null) ...[
+                  mark!,
+                  const SizedBox(height: 4),
+                ] else
+                  Icon(icon, size: 40, color: theme.colorScheme.primary),
                 const SizedBox(height: 16),
                 Text(title, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 12),
@@ -279,7 +296,8 @@ class _AccountStep extends StatelessWidget {
     }
     return _StepLayout(
       icon: Symbols.cloud_rounded,
-      title: 'Welcome to BPB',
+      mark: const AetherMark(size: 56),
+      title: 'Welcome to Aether',
       buttons: [
         Expanded(
           child: OutlinedButton(onPressed: onNo, child: const Text('No, sign me up')),
@@ -291,7 +309,7 @@ class _AccountStep extends StatelessWidget {
       ],
       children: const [
         Text(
-          "BPB runs your own private proxy server on Cloudflare's free plan. "
+          "Aether runs your own private proxy server on Cloudflare's free plan. "
           'Setting it up takes three steps and a couple of minutes.',
         ),
         SizedBox(height: 24),
@@ -756,7 +774,7 @@ class _InstallStepState extends State<_InstallStep> {
     }
     return _StepLayout(
       icon: Symbols.rocket_launch_rounded,
-      title: widget.addingAccount ? 'Install your VPN worker' : 'Install BPB',
+      title: widget.addingAccount ? 'Install your VPN worker' : 'Install Aether',
       buttons: buttons,
       children: [
         Text(
@@ -835,7 +853,7 @@ class _DoneStep extends StatelessWidget {
         Expanded(
           child: addingAccount
               ? FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done'))
-              : FilledButton(onPressed: state.finishSetup, child: const Text('Start using BPB')),
+              : FilledButton(onPressed: state.finishSetup, child: const Text('Start using Aether')),
         ),
       ],
       children: [

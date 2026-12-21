@@ -5,6 +5,7 @@ internal class VerificationState {
     sealed interface Result {
         data object Ignored : Result
         data object Connected : Result
+        data object GiveUp : Result
         data class Retry(val delayMs: Long, val stale: Boolean = false) : Result
     }
 
@@ -37,6 +38,12 @@ internal class VerificationState {
         if (!enabled) return Result.Ignored
         if (ticket != generation) return Result.Retry(500, stale = true)
         if (success) return Result.Connected
+        // ~2 minutes of trying (2+4+8+16+30+30 s): a path that never passes
+        // the check must fail with a message, not sit on "Connecting" forever.
+        if (retries >= 6) {
+            retries = 0
+            return Result.GiveUp
+        }
         val seconds = minOf(2L shl minOf(retries++, 4), 30L)
         return Result.Retry(seconds * 1000)
     }

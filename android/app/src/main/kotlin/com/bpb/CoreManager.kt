@@ -218,6 +218,8 @@ object ConfigStore {
         val psiphonConfig: String? = null,
         /** SSH settings (JSON); the SSH SOCKS server runs inside the Go core process. */
         val sshConfig: String? = null,
+        /** sing-box config (JSON) for TUIC / AnyTLS; the box runs inside the Go core process. */
+        val singboxConfig: String? = null,
         /** Worker's Browser Dialer: Xray's WebSockets are opened by a WebView (see BrowserDialer). */
         val browserDialer: Boolean = false,
         /** Verify internet reachability before reporting this connection as connected. */
@@ -240,6 +242,7 @@ object ConfigStore {
             .putString("torCustomBridges", options.torCustomBridges.joinToString("\n"))
             .putString("psiphonConfig", options.psiphonConfig)
             .putString("sshConfig", options.sshConfig)
+            .putString("singboxConfig", options.singboxConfig)
             .putBoolean("browserDialer", options.browserDialer)
             .putBoolean("verifyConnection", options.verifyConnection)
             .apply()
@@ -260,7 +263,7 @@ object ConfigStore {
     fun loadOptions(context: Context): Options {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return Options(
-            remark = prefs.getString("remark", null) ?: "BPB",
+            remark = prefs.getString("remark", null) ?: "Aether",
             perAppMode = prefs.getString("perAppMode", null) ?: "off",
             apps = prefs.getStringSet("apps", null) ?: emptySet(),
             mtu = prefs.getInt("mtu", 1500),
@@ -274,6 +277,7 @@ object ConfigStore {
                 ?.split('\n')?.filter { it.isNotBlank() } ?: emptyList(),
             psiphonConfig = prefs.getString("psiphonConfig", null),
             sshConfig = prefs.getString("sshConfig", null),
+            singboxConfig = prefs.getString("singboxConfig", null),
             browserDialer = prefs.getBoolean("browserDialer", false),
             verifyConnection = prefs.getBoolean("verifyConnection", false),
         )

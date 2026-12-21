@@ -4,7 +4,9 @@ import '../selection.dart';
 import 'chain.dart';
 import 'other_cores.dart';
 import 'masque.dart';
+import 'server.dart';
 import 'serverless.dart';
+import 'subscription.dart';
 import 'warp.dart';
 import 'vless.dart';
 
@@ -37,6 +39,21 @@ Future<XrayBuild> buildConnection(
     return buildWarp(ctx, variant == ConnectionVariant.obfuscated);
   }
   if (mode == ConnectionMode.ssh) return buildSsh(ctx);
+  if (mode == ConnectionMode.tuic || mode == ConnectionMode.anytls) {
+    return buildSingbox(ctx);
+  }
+  if (mode == ConnectionMode.realtime) return buildRealtime(ctx);
+  // DNS Path: the same live subscription, with the local DoH engine on top.
+  if (mode == ConnectionMode.dnsPath) return buildDnsPath(ctx);
+  // Premium / Auto: the ranked pool under the leastPing balancer + both engines.
+  if (mode == ConnectionMode.premium || mode == ConnectionMode.auto) {
+    return buildPremium(ctx);
+  }
+  // Instant / Free dial the picked link like Realtime (their prep differs, not the build).
+  if (mode == ConnectionMode.instant || mode == ConnectionMode.free) {
+    return buildRealtime(ctx);
+  }
+  if (mode.isDirectServer) return buildServerConnection(ctx);
 
   final worker = ctx.worker;
   if (worker == null || ctx.uuid == null) {

@@ -73,8 +73,9 @@ class ChainInfo {
 
   /// Whether a [mode] connection can carry it: WireGuard and Hysteria2 are UDP, which only WARP
   /// and MASQUE carry. SSH and the worker carry TCP only.
-  bool canChainOver(ConnectionMode mode) =>
-      !isUdp || mode == ConnectionMode.warp || mode == ConnectionMode.masque;
+  /// Whether [mode] can carry it: UDP chains need a UDP-carrying connection (WireGuard and
+  /// Hysteria 2 chains over WARP, MASQUE or a direct server type).
+  bool canChainOver(ConnectionMode mode) => !isUdp || mode.carriesUdp;
 }
 
 /// A new chain proxy's id.

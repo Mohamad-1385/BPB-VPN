@@ -25,8 +25,34 @@ import 'noises_page.dart';
 import 'per_app_page.dart';
 import 'prefs.dart';
 import 'routing_page.dart';
+import 'server_config_page.dart';
 import 'tor_bridges_page.dart';
 import 'ssh_settings_page.dart';
+import '../services/xray/models.dart';
+
+/// A direct server type's row in Settings → Server connections: its server (or "Tap to set
+/// up") and its settings page.
+ListTile _serverTile(
+  BuildContext context,
+  Profile p,
+  ConnectionMode mode,
+  IconData icon,
+  String server,
+  int port,
+) {
+  final configured = server.trim().isNotEmpty;
+  return ListTile(
+    leading: Icon(icon),
+    title: Text(mode.label),
+    subtitle: Text(
+      configured ? '${server.trim()}:$port' : 'Tap to set up',
+    ),
+    trailing: const Icon(Symbols.chevron_right_rounded),
+    onTap: () => Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ServerConfigPage(mode: mode)),
+    ),
+  );
+}
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -582,6 +608,108 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
 
+          const SectionHeader('Server connections'),
+          SettingsCard(
+            children: [
+              ListTile(
+                leading: const Icon(Symbols.refresh_rounded),
+                title: const Text('Subscription servers'),
+                subtitle: Text(
+                  p.realtime.links.isEmpty
+                      ? 'Realtime · Premium · Auto · Instant'
+                      : '${p.realtime.links.length} servers · Realtime / Premium / Auto / Instant',
+                ),
+                trailing: const Icon(Symbols.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const ServerConfigPage(mode: ConnectionMode.realtime),
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Symbols.dns_rounded),
+                title: const Text('DNS Path'),
+                subtitle: Text(
+                  p.realtime.links.isEmpty
+                      ? 'Subscription + encrypted DNS (local DoH engine)'
+                      : '${p.realtime.links.length} servers · encrypted DNS',
+                ),
+                trailing: const Icon(Symbols.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const ServerConfigPage(mode: ConnectionMode.dnsPath),
+                  ),
+                ),
+              ),
+              _serverTile(
+                context,
+                p,
+                ConnectionMode.hysteria2,
+                Symbols.cell_tower_rounded,
+                p.hysteria2.server,
+                p.hysteria2.port,
+              ),
+              _serverTile(
+                context,
+                p,
+                ConnectionMode.tuic,
+                Symbols.bolt_rounded,
+                p.tuic.server,
+                p.tuic.port,
+              ),
+              _serverTile(
+                context,
+                p,
+                ConnectionMode.anytls,
+                Symbols.enhanced_encryption_rounded,
+                p.anytls.server,
+                p.anytls.port,
+              ),
+              _serverTile(
+                context,
+                p,
+                ConnectionMode.reality,
+                Symbols.verified_user_rounded,
+                p.reality.server,
+                p.reality.port,
+              ),
+              _serverTile(
+                context,
+                p,
+                ConnectionMode.trojan,
+                Symbols.lock_rounded,
+                p.trojan.server,
+                p.trojan.port,
+              ),
+              _serverTile(
+                context,
+                p,
+                ConnectionMode.shadowsocks,
+                Symbols.shield_rounded,
+                p.shadowsocks.server,
+                p.shadowsocks.port,
+              ),
+              _serverTile(
+                context,
+                p,
+                ConnectionMode.wireguard,
+                Symbols.vpn_key_rounded,
+                p.wireguard.server,
+                p.wireguard.port,
+              ),
+              _serverTile(
+                context,
+                p,
+                ConnectionMode.xdrive,
+                Symbols.cloud_rounded,
+                p.xdrive.server,
+                p.xdrive.port,
+              ),
+            ],
+          ),
+
           const SectionHeader('Serverless'),
           SettingsCard(
             children: [
@@ -929,7 +1057,7 @@ class _CustomDomainTileState extends State<_CustomDomainTile> {
       help:
           'The domain must be registered on the same Cloudflare account. '
           'Just add a desired subdomain which is not available on Cloudflare yet. '
-          'BPB creates the DNS record and adds it to the worker.',
+          'Aether creates the DNS record and adds it to the worker.',
       validator: (v) => isDomain(v) ? null : 'Invalid domain',
     );
     if (domain == null || !mounted) return;
@@ -1018,7 +1146,7 @@ class _MitmCaTileState extends State<_MitmCaTile> {
         content: const Text(
           'Certificate will be saved to Downloads folder. Install it in Settings → '
           'Security → Encryption & credentials → Install a certificate → CA certificate.\n\n'
-          'Never share BPB certificate files with anyone. Whoever has them can sniff your '
+          'Never share Aether certificate files with anyone. Whoever has them can sniff your '
           'browser traffic.',
         ),
         actions: [
@@ -1322,7 +1450,7 @@ class _CloudflareAccountsTile extends StatelessWidget {
   }
 }
 
-const sourceCodeUrl = 'https://github.com/bia-pain-bache/BPB-VPN';
+const sourceCodeUrl = 'https://github.com/Mohamad-1385/BPB-VPN';
 
 /// The installed app's version (pubspec.yaml's); opens the cores' versions.
 class _VersionTile extends StatelessWidget {
@@ -1428,7 +1556,7 @@ class _UpdateTileState extends State<_UpdateTile> {
       if (!mounted) return;
       if (update == null) {
         messenger.showSnackBar(
-          const SnackBar(content: Text('BPB is up to date')),
+          const SnackBar(content: Text('Aether is up to date')),
         );
       } else {
         await _offer(update);
@@ -1444,7 +1572,7 @@ class _UpdateTileState extends State<_UpdateTile> {
     final download = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('BPB ${update.version} is available'),
+        title: Text('Aether ${update.version} is available'),
         content: SingleChildScrollView(
           child: update.notes.isEmpty
               ? const Text('No release notes.')

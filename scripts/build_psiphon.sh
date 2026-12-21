@@ -13,7 +13,16 @@ BIN="$NDK/toolchains/llvm/prebuilt/$HOST/bin"
 API=24
 # Psiphon's TLS fork only works with the Go version it targets; go.mod's toolchain line
 # alone doesn't downgrade a newer local Go, so force it.
-export GOTOOLCHAIN=go1.26.10
+export GOTOOLCHAIN=go1.26.11
+export GOFLAGS=-mod=mod
+# Build the exact commit. A stale hand-written pseudo-version (upstream rewrote
+# history) would block the module graph, so drop the requirement and let go get
+# compute the correct version for this revision.
+go mod edit -droprequire=github.com/Psiphon-Labs/psiphon-tunnel-core
+go get github.com/Psiphon-Labs/psiphon-tunnel-core@515c9365b86dda204e0759e870f2ba6690e043f4
+# A new graph means new transitive sums; complete them before the readonly build.
+go mod tidy
+export GOFLAGS=
 OUT=../android/app/src/main/jniLibs
 EXT=""; [[ "$HOST" == windows* ]] && EXT=".cmd"
 

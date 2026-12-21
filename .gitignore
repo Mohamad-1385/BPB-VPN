@@ -22,8 +22,11 @@
 !/scripts/**
 !/assets/fonts/**
 !/assets/icons/**
+!/assets/images/**
 !/assets/dns/
 !/assets/dns/**
+!/assets/geo/
+!/assets/geo/**
 
 # Android
 !/android/build.gradle.kts

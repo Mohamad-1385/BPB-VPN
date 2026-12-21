@@ -74,6 +74,7 @@ class VpnChannel {
     List<String> torCustomBridges = const [],
     Map<String, dynamic>? psiphonConfig,
     String? sshConfig,
+    String? singboxConfig,
     bool browserDialer = false,
     bool verifyConnection = false,
   }) => _methods.invokeMethod('start', {
@@ -96,6 +97,8 @@ class VpnChannel {
     // Psiphon config fields for the mode, added to the app's psiphon_config.json (see PsiphonExit.kt).
     'psiphonConfig': psiphonConfig == null ? null : jsonEncode(psiphonConfig),
     'sshConfig': sshConfig,
+    // sing-box config for TUIC / AnyTLS; the box runs inside the Go core process.
+    'singboxConfig': singboxConfig,
     // Worker's Browser Dialer: Xray's WebSockets are opened by a WebView (see BrowserDialer.kt).
     'browserDialer': browserDialer,
     'verifyConnection': verifyConnection,

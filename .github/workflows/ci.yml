@@ -1,0 +1,90 @@
+# Fast feedback: static analysis and the unit / widget tests, without building the APK.
+# The Release workflow runs the same steps again before packaging.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  analyze-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # Flutter installed directly: the shared setup action nests an unpinned
+      # actions/cache step, which this repository's pinned-actions policy rejects.
+      - name: Install Flutter 3.47.7
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch 3.47.7 https://github.com/flutter/flutter.git "$HOME/flutter"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/flutter/bin:$PATH"
+          flutter --version
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: lts/*
+
+      # Assets pubspec.yaml declares that aren't in the repository:
+      # the minified worker, the routing data the config tests read, and the wizard's bridges.
+      - name: Assets
+        run: |
+          set -euo pipefail
+          cd worker
+          npm install --no-package-lock --no-audit --no-fund
+          npm run minify
+          cd ..
+          bash scripts/fetch_geo.sh
+          if ! bash scripts/fetch_tor_bridges.sh; then
+            echo "::warning::bridges.torproject.org unavailable; writing a placeholder so the build can proceed (the bridge test then only checks its format)."
+            mkdir -p assets/tor
+            printf '{\n  "country": "ir",\n  "fetchedAt": "1970-01-01T00:00:00Z",\n  "bridges": [\n    "obfs4 192.0.2.1:443 0123456789ABCDEF0123456789ABCDEF01234567 cert=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA iat-mode=0"\n  ]\n}\n' > assets/tor/bridges.json
+          fi
+
+      - run: flutter pub get --enforce-lockfile
+
+      # Output is annotated so failures are readable without the (unreachable) job logs.
+      - name: flutter analyze
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos --no-fatal-warnings > analyze.log 2>&1
+          status=$?
+          cat analyze.log
+          if [ $status -ne 0 ]; then
+            grep -E " • " analyze.log | head -60 | sed 's/^/::error::/' || true
+          fi
+          exit $status
+
+      - name: flutter test
+        run: |
+          set +e
+          flutter test --no-pub --reporter expanded > test.log 2>&1
+          status=$?
+          cat test.log
+          if [ $status -ne 0 ]; then
+            tr '\r' '\n' < test.log | grep -E -A2 "FAILED|\\[E\\]|Expected:|Actual:|Which:|Exception|Error:|Reason:|Warning:" | head -120 | sed 's/^/::error::/' || true
+          fi
+          exit $status
+
+  # Compiles the Go cores (and runs their pure-Go tests) so a helper or engine mistake
+  # fails here instead of at release time.
+  core-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: core/go.mod
+          cache: false
+
+      - name: Build and test the cores
+        run: |
+          set -euo pipefail
+          cd core
+          go get github.com/sagernet/sing-box@v1.14.10
+          go mod tidy
+          go build ./...
+          go test ./dnsengine/ ./pathguard/ -count=1

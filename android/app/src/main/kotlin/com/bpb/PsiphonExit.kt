@@ -1,6 +1,8 @@
 package com.bpb
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import org.json.JSONObject
 import java.io.File
 
@@ -38,8 +40,18 @@ object PsiphonExit {
     @Volatile
     private var lost = false
 
+    /** A chosen region with no server yet: retry with the fastest (any region) after a while. */
+    private val handler = Handler(Looper.getMainLooper())
+    private var regionRetry: Runnable? = null
+
+    private fun cancelRegionRetry() {
+        regionRetry?.let(handler::removeCallbacks)
+        regionRetry = null
+    }
+
     /** [extra]: Psiphon config fields (JSON) for the mode, added last, or null. */
     fun start(context: Context, region: String, direct: Boolean, extra: String?) {
+        cancelRegionRetry()
         val binary = File(context.applicationInfo.nativeLibraryDir, "libpsiphon.so")
         val dataDir = File(context.filesDir, "psiphon").apply { mkdirs() }
         val config = JSONObject(context.assets.open(ASSET).bufferedReader().use { it.readText() }).apply {
@@ -59,6 +71,20 @@ object PsiphonExit {
         CoreLog.append(context, CoreLog.PSIPHON, "starting, region ${region.ifEmpty { "fastest" }}${extra?.let { ", $it" } ?: ""}")
         CoreManager.setDetail("Psiphon · Finding a server…")
         ExitProcess.start(context, CoreLog.PSIPHON, command, dataDir, ::parse, copyOutput = true)
+        // A region outside the live server set never connects: Psiphon keeps waiting for a
+        // list that has one. Fall back to the fastest server so the connection still comes up.
+        if (region.isNotEmpty()) {
+            val retry = Runnable {
+                regionRetry = null
+                if (!connected && ExitProcess.running) {
+                    CoreLog.append(context, CoreLog.PSIPHON, "region $region unavailable — retrying fastest")
+                    CoreManager.setDetail("Psiphon · $region unavailable — fastest instead")
+                    start(context, "", direct, extra)
+                }
+            }
+            regionRetry = retry
+            handler.postDelayed(retry, 12_000)
+        }
     }
 
     /** Only a text check per line; JSON is parsed just for the few lines the app acts on. */
@@ -67,6 +93,7 @@ object PsiphonExit {
             val json = JSONObject(line)
             when (json.optString("event")) {
                 "ready" -> {
+                    cancelRegionRetry()
                     connected = true
                     ExitProcess.Line.Ready
                 }

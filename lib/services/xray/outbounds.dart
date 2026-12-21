@@ -13,6 +13,9 @@ class Multiplex {
   Map<String, dynamic> toJson() => {
     'concurrency': concurrency,
     'xudpConcurrency': xudpConcurrency,
+    // Newer Xray reads the settings-level names; the old ones stay for older cores.
+    'maxInnerConns': concurrency,
+    'xudpMaxInnerConns': xudpConcurrency,
   };
 }
 

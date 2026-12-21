@@ -77,12 +77,27 @@ PersistentKeepalive = 25
 ''';
 
 void main() {
-  test('only Worker, WARP and MASQUE use connection verification', () {
+  test('the tunnelled types use connection verification; Psiphon, Tor and Serverless do not',
+      () {
     expect(ConnectionMode.values.where((mode) => mode.verifiesConnection), [
       ConnectionMode.worker,
       ConnectionMode.warp,
       ConnectionMode.masque,
       ConnectionMode.ssh,
+      ConnectionMode.shadowsocks,
+      ConnectionMode.trojan,
+      ConnectionMode.hysteria2,
+      ConnectionMode.reality,
+      ConnectionMode.wireguard,
+      ConnectionMode.xdrive,
+      ConnectionMode.tuic,
+      ConnectionMode.anytls,
+      ConnectionMode.realtime,
+      ConnectionMode.dnsPath,
+      ConnectionMode.auto,
+      ConnectionMode.premium,
+      ConnectionMode.instant,
+      ConnectionMode.free,
     ]);
   });
 
@@ -111,7 +126,7 @@ void main() {
       final peer = (settings['peers'] as List).single as Map;
       expect(peer['endpoint'], '127.0.0.1:4500');
       expect(settings['secretKey'], account.privateKey);
-      expect(settings['reserved'], [0, 0, 0]);
+      expect(settings['reserved'], [1, 2, 3]);
       final stream = outbound['streamSettings'] as Map?;
       if (mode == 'normal') {
         expect(stream, isNull);
@@ -327,6 +342,23 @@ void main() {
     expect(config.config['routing']['domainStrategy'], 'IPIfNonMatch');
   });
 
+  test('DNS Path opens everything by default: fake-SNI wrappers and fragments',
+      () async {
+    expect(const ServerlessDnsSettings().fakeSniServers, isTrue);
+    expect(const ServerlessSettings().fragments, hasLength(4));
+    final config = (await builder({}).build(ConnectionMode.serverless)).config;
+    final outbounds = (config['outbounds'] as List).cast<Map>();
+    expect(
+      outbounds.any((o) => '${o['tag']}'.startsWith('tls-wrapper-')),
+      isTrue,
+      reason: 'the fake-SNI DoH wrappers ride by default',
+    );
+    final proxy = outbounds.firstWhere((o) => o['tag'] == 'proxy');
+    final tcp =
+        ((proxy['streamSettings'] as Map)['finalmask'] as Map)['tcp'] as List;
+    expect(tcp, isNotEmpty, reason: 'DNS Path fragments like Packet mode');
+  });
+
   test(
     'Serverless Packet routes Psiphon connections through its proxy',
     () async {
@@ -418,7 +450,7 @@ void main() {
     expect(burst['pingConfig'], {
       'destination': XrayConfigBuilder.probeUrl,
       'connectivity': XrayConfigBuilder.connectivityUrl,
-      'interval': '60s',
+      'interval': '30s',
       'sampling': 3,
       'timeout': '5s',
     });
@@ -546,7 +578,12 @@ void main() {
           }),
         ),
       );
-      const multiplexSettings = {'concurrency': 8, 'xudpConcurrency': 16};
+      const multiplexSettings = {
+        'concurrency': 8,
+        'xudpConcurrency': 16,
+        'maxInnerConns': 8,
+        'xudpMaxInnerConns': 16,
+      };
       final links = {
         'vless': 'vless://id@example.org:443?security=tls&type=tcp',
         'vmess': 'vmess://$vmess',
@@ -1800,7 +1837,7 @@ void main() {
       final proxies = outboundsOf(c, 'proxy-');
       expect(proxies.length, 3);
       expect(proxies.every((o) => o['protocol'] == 'wireguard'), isTrue);
-      expect(proxies.first['settings']['reserved'], [0, 0, 0]);
+      expect(proxies.first['settings']['reserved'], [1, 2, 3]);
       expect(proxies.first['settings']['address'], [
         '172.16.0.2/32',
         '2606:4700:110:8a36:df92:102a:9602:fa18/128',

@@ -20,6 +20,23 @@ class VerificationStateTest {
     }
 
     @Test
+    fun `the seventh straight failure gives up instead of retrying forever`() {
+        val state = VerificationState()
+        state.start()
+        val ticket = state.request()
+        for (delay in listOf(2000L, 4000L, 8000L, 16000L, 30000L, 30000L)) {
+            assertTrue(state.begin(ticket))
+            assertEquals(VerificationState.Result.Retry(delay), state.finish(ticket, false))
+        }
+        assertTrue(state.begin(ticket))
+        assertEquals(VerificationState.Result.GiveUp, state.finish(ticket, false))
+        // A network change starts a fresh window: the backoff runs from 2 s again.
+        val next = state.request()
+        assertTrue(state.begin(next))
+        assertEquals(VerificationState.Result.Retry(2000), state.finish(next, false))
+    }
+
+    @Test
     fun `network change invalidates in-flight success and resets backoff`() {
         val state = VerificationState()
         state.start()

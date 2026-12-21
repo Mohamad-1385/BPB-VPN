@@ -52,6 +52,18 @@ const exitPort = 10829;
 /// SSH's local SOCKS connection outbound, separate from the exit-process SOCKS port.
 const sshPort = 1080;
 
+/// The sing-box helper's local SOCKS inbound (TUIC / AnyTLS), which Xray dials as its
+/// proxy outbound — the same pattern as [sshPort].
+const singboxPort = 1086;
+
 /// The exit process's DNS server, the remote DNS of the Psiphon / Tor types: Tor's DNSPort,
 /// or Psiphon's own resolver (psiphon/dns.go).
 const exitDnsPort = 10830;
+
+/// The DNS Path engine's port: Xray hands its queries to the local DoH forwarder
+/// (core/dnsengine) that the config starts with `bpbDnsEngine`.
+const dnsEnginePort = 1053;
+
+/// The path guard's port: the health endpoint (core/pathguard) the config starts with
+/// `bpbPathGuard`; the app polls it while Premium / Auto are connected.
+const pathGuardPort = 1055;

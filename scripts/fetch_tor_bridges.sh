@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 COUNTRY=ir
 OUT=../assets/tor/bridges.json
 
-response=$(curl -fsSL --retry 3 -X POST \
+response=$(curl -fsSL --retry 10 --retry-delay 5 --retry-all-errors -X POST \
   -H 'Content-Type: application/vnd.api+json' \
   -d "{\"country\":\"$COUNTRY\",\"transports\":[\"webtunnel\",\"obfs4\",\"snowflake\"]}" \
   https://bridges.torproject.org/moat/circumvention/settings)

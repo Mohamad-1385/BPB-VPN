@@ -154,7 +154,7 @@ class MainActivity : FlutterActivity() {
                 ConfigStore.save(
                     this, config,
                     ConfigStore.Options(
-                        remark = call.argument<String>("remark") ?: "BPB",
+                        remark = call.argument<String>("remark") ?: "Aether",
                         perAppMode = call.argument<String>("perAppMode") ?: "off",
                         apps = call.argument<List<String>>("apps")?.toSet() ?: emptySet(),
                         mtu = call.argument<Int>("mtu") ?: 1500,
@@ -167,6 +167,7 @@ class MainActivity : FlutterActivity() {
                         torCustomBridges = call.argument<List<String>>("torCustomBridges") ?: emptyList(),
                         psiphonConfig = call.argument<String>("psiphonConfig"),
                         sshConfig = call.argument<String>("sshConfig"),
+                        singboxConfig = call.argument<String>("singboxConfig"),
                         browserDialer = call.argument<Boolean>("browserDialer") ?: false,
                         verifyConnection = call.argument<Boolean>("verifyConnection") ?: false,
                     )

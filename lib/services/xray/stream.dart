@@ -206,6 +206,33 @@ class Masque extends Network {
   };
 }
 
+/// XDRIVE: the stream carried through Google Drive file storage (or S3). Both ends share the
+/// folder and the OAuth triple; VLESS encryption comes from an `xray vlessenc` pair.
+class Xdrive extends Network {
+  const Xdrive({
+    required this.remoteFolder,
+    required this.service,
+    required this.secrets,
+  });
+
+  final String remoteFolder;
+  final String service;
+  final List<String> secrets;
+
+  @override
+  String get name => 'xdrive';
+
+  @override
+  String? get key => 'xdriveSettings';
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'remoteFolder': remoteFolder,
+    'service': service,
+    'secrets': secrets,
+  };
+}
+
 /// A network this app doesn't model (a chain proxy link's `type`): only its name is written, so
 /// Xray uses the network's defaults.
 class OtherNetwork extends Network {
@@ -286,6 +313,7 @@ class Tls extends Security {
     this.pinnedPeerCertSha256,
     this.verifyPeerCertByName,
     this.certificates,
+    this.allowInsecure,
   });
 
   final String? serverName;
@@ -300,11 +328,14 @@ class Tls extends Security {
   final String? verifyPeerCertByName;
   final List<Certificate>? certificates;
 
+  /// Accept any certificate (self-signed servers); null/omitted when false.
+  final bool? allowInsecure;
+
   @override
   String get name => 'tls';
 
   @override
-  String get key => 'tlsSettings';
+  String? get key => 'tlsSettings';
 
   @override
   Map<String, dynamic> toJson() => {
@@ -316,6 +347,7 @@ class Tls extends Security {
     'echSockopt': ?echSockopt?.toJson(),
     'pinnedPeerCertSha256': ?pinnedPeerCertSha256,
     'verifyPeerCertByName': ?verifyPeerCertByName,
+    'allowInsecure': ?allowInsecure,
     if (certificates != null)
       'certificates': [for (final c in certificates!) c.toJson()],
   };

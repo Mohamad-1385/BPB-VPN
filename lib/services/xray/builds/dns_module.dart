@@ -92,6 +92,14 @@ Future<dns.Dns> buildDns(
     }
   }
 
+  if (ctx.mode == ConnectionMode.dnsPath ||
+      ctx.mode == ConnectionMode.premium ||
+      ctx.mode == ConnectionMode.auto) {
+    // The DNS engine (core/dnsengine): a local DoH forwarder — the encrypted
+    // resolution path these types exist for, first so general queries ride it.
+    servers.add(dns.Server('127.0.0.1', port: dnsEnginePort, tag: 'dns-path'));
+  }
+
   if (!isServerlessPacket && !isServerlessDns) {
     servers.add(dns.Server(remoteDns, tag: 'remote-dns'));
     if (ctx.isExitProcess) {

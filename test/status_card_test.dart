@@ -75,7 +75,7 @@ void main() {
 
     final card = tester.getRect(
       find
-          .descendant(of: find.byType(Card), matching: find.byType(Stack))
+          .descendant(of: find.byType(StatusCard), matching: find.byType(Stack))
           .first,
     );
     final ink = tester.getRect(

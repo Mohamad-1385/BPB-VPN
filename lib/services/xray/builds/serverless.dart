@@ -58,11 +58,14 @@ Future<XrayBuild> buildServerlessPacket(XrayContext ctx) => assemble(
 /// Serverless DNS mode: the system's resolvers, optionally wrapped in the fake-SNI DoH servers
 /// ([fakeSniServers]) through a TLS-wrapping freedom outbound each.
 Future<XrayBuild> buildServerlessDns(XrayContext ctx) {
+  // Fragmented like Packet mode: DNS Path opens the same doors — a whole
+  // ClientHello on the wire is what gets reset, in pieces it gets through.
   final proxy = _freedom(
     ctx,
     'proxy',
     happyEyeBalls: true,
     domainStrategy: 'ForceIP',
+    isFragment: true,
   );
 
   final tlsWrappers = <outbound.Outbound>[];

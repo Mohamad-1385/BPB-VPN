@@ -158,6 +158,9 @@ class BpbVpnService : VpnService() {
             CoreManager.controller.configureSSH(options.sshConfig ?: "").let { error ->
                 if (error.isNotEmpty()) throw IllegalStateException(error)
             }
+            CoreManager.controller.configureSingbox(options.singboxConfig ?: "").let { error ->
+                if (error.isNotEmpty()) throw IllegalStateException(error)
+            }
 
             if (options.proxyOnly) {
                 // Proxy mode: no TUN device; fd 0 tells the library not to use one.
@@ -396,6 +399,13 @@ class BpbVpnService : VpnService() {
                     notify(buildNotification(remark, connected = false))
                 }
                 scheduleVerification(result.delayMs)
+            }
+            VerificationState.Result.GiveUp -> {
+                Log.w(TAG, "Connection check never passed; giving up", failure)
+                fail(
+                    "The connection check failed. The server may be down - " +
+                        "try again, or pick another type / Location."
+                )
             }
         }
     }

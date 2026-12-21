@@ -23,9 +23,12 @@ import (
 	"sync"
 	"time"
 
+	"bpb/core/dnsengine"
 	"bpb/core/networking"
+	"bpb/core/pathguard"
 	"bpb/core/scanner"
 	sshproxy "bpb/core/ssh"
+	"bpb/core/singbox"
 	applog "github.com/xtls/xray-core/app/log"
 	commlog "github.com/xtls/xray-core/common/log"
 	xnet "github.com/xtls/xray-core/common/net"
@@ -213,33 +216,66 @@ type Controller struct {
 	stats            stats.Manager
 	sshConfig        string
 	sshServer        *sshproxy.Server
+	singboxConfig    string
+	singboxInstance  *singbox.Instance
 	probeOutboundTag string
+	dnsEngine        *dnsengine.Engine
+	pathGuard        *pathguard.Engine
 }
 
-const probeOutboundTagConfigKey = "bpbProbeOutboundTag"
+const (
+	probeOutboundTagConfigKey = "bpbProbeOutboundTag"
+	dnsEngineConfigKey        = "bpbDnsEngine"
+	pathGuardConfigKey        = "bpbPathGuard"
+)
 
-func stripProbeOutboundTag(config string) (string, string, error) {
+// stripConfigExtras removes the app's own top-level config keys Xray itself must not
+// see: the forced probe outbound tag plus the local engines started alongside the
+// instance (the DNS Path DoH forwarder and the path guard). Returns the cleaned
+// config, the probe tag, and each engine's JSON ("" when the type doesn't use one).
+func stripConfigExtras(config string) (string, string, string, string, error) {
 	var rawConfig map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(config), &rawConfig); err != nil {
-		return "", "", err
+		return "", "", "", "", err
 	}
 	if rawConfig == nil {
-		return "", "", errors.New("config must be a JSON object")
-	}
-	rawTag, ok := rawConfig[probeOutboundTagConfigKey]
-	if !ok {
-		return config, "", nil
+		return "", "", "", "", errors.New("config must be a JSON object")
 	}
 	var tag string
-	if err := json.Unmarshal(rawTag, &tag); err != nil {
-		return "", "", fmt.Errorf("parse %s: %w", probeOutboundTagConfigKey, err)
+	if rawTag, ok := rawConfig[probeOutboundTagConfigKey]; ok {
+		if err := json.Unmarshal(rawTag, &tag); err != nil {
+			return "", "", "", "", fmt.Errorf("parse %s: %w", probeOutboundTagConfigKey, err)
+		}
+		delete(rawConfig, probeOutboundTagConfigKey)
 	}
-	delete(rawConfig, probeOutboundTagConfigKey)
+	extractObject := func(key string) (string, error) {
+		raw, ok := rawConfig[key]
+		if !ok {
+			return "", nil
+		}
+		var obj map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &obj); err != nil || obj == nil {
+			return "", fmt.Errorf("parse %s: must be a JSON object", key)
+		}
+		delete(rawConfig, key)
+		return string(raw), nil
+	}
+	dnsEngine, err := extractObject(dnsEngineConfigKey)
+	if err != nil {
+		return "", "", "", "", err
+	}
+	pathGuard, err := extractObject(pathGuardConfigKey)
+	if err != nil {
+		return "", "", "", "", err
+	}
+	if tag == "" && dnsEngine == "" && pathGuard == "" {
+		return config, "", "", "", nil
+	}
 	cleanConfig, err := json.Marshal(rawConfig)
 	if err != nil {
-		return "", "", fmt.Errorf("encode Xray config: %w", err)
+		return "", "", "", "", fmt.Errorf("encode Xray config: %w", err)
 	}
-	return string(cleanConfig), tag, nil
+	return string(cleanConfig), tag, dnsEngine, pathGuard, nil
 }
 
 func forceProbeOutbound(ctx context.Context, tag string) context.Context {
@@ -314,6 +350,18 @@ func (c *Controller) ConfigureSSH(configJSON string) string {
 	return ""
 }
 
+// ConfigureSingbox sets or clears the sing-box settings (TUIC / AnyTLS) for the next Start
+// call. The box runs in this process and is stopped with the controller.
+func (c *Controller) ConfigureSingbox(configJSON string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.instance != nil {
+		return "cannot change sing-box settings while Xray is running"
+	}
+	c.singboxConfig = configJSON
+	return ""
+}
+
 // Start starts an instance from the JSON config, with the TUN device tunFd (0: none, for proxy
 // mode). Does nothing while one is running.
 func (c *Controller) Start(config string, tunFd int32) error {
@@ -322,7 +370,7 @@ func (c *Controller) Start(config string, tunFd int32) error {
 	if c.instance != nil {
 		return nil
 	}
-	config, probeOutboundTag, err := stripProbeOutboundTag(config)
+	config, probeOutboundTag, dnsEngineJSON, pathGuardJSON, err := stripConfigExtras(config)
 	if err != nil {
 		return fmt.Errorf("config error: %w", err)
 	}
@@ -353,13 +401,53 @@ func (c *Controller) Start(config string, tunFd int32) error {
 			return fmt.Errorf("SSH Failed: %w", err)
 		}
 	}
+	// DNS Path engine: a local DoH forwarder the config asked for (bpbDnsEngine), started
+	// before the instance so its listeners answer as soon as Xray queries 127.0.0.1.
+	var dnsEngine *dnsengine.Engine
+	if dnsEngineJSON != "" {
+		dnsEngine, err = dnsengine.StartJSON(dnsEngineJSON)
+		if err != nil {
+			instance.Close()
+			sshServer.Stop()
+			return fmt.Errorf("DNS engine failed: %w", err)
+		}
+	}
+	// Path guard: the health endpoint the app polls while connected (core/pathguard),
+	// started with the other engines and stopped with them.
+	var pathGuard *pathguard.Engine
+	if pathGuardJSON != "" {
+		pathGuard, err = pathguard.StartJSON(pathGuardJSON)
+		if err != nil {
+			dnsEngine.Stop()
+			instance.Close()
+			sshServer.Stop()
+			return fmt.Errorf("path guard failed: %w", err)
+		}
+	}
+	var singboxInstance *singbox.Instance
+	if c.singboxConfig != "" {
+		singboxInstance, err = singbox.StartJSON(c.singboxConfig)
+		if err != nil {
+			pathGuard.Stop()
+			dnsEngine.Stop()
+			instance.Close()
+			sshServer.Stop()
+			return fmt.Errorf("sing-box failed: %w", err)
+		}
+	}
 	if err := instance.Start(); err != nil {
 		instance.Close()
 		sshServer.Stop()
+		singboxInstance.Stop()
+		pathGuard.Stop()
+		dnsEngine.Stop()
 		return fmt.Errorf("startup failed: %w", err)
 	}
 	c.instance = instance
 	c.sshServer = sshServer
+	c.singboxInstance = singboxInstance
+	c.dnsEngine = dnsEngine
+	c.pathGuard = pathGuard
 	c.probeOutboundTag = probeOutboundTag
 	c.stats, _ = instance.GetFeature(stats.ManagerType()).(stats.Manager)
 	started = true
@@ -370,7 +458,7 @@ func (c *Controller) Start(config string, tunFd int32) error {
 func (c *Controller) Stop() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.instance == nil && c.sshServer == nil {
+	if c.instance == nil && c.sshServer == nil && c.singboxInstance == nil && c.dnsEngine == nil && c.pathGuard == nil {
 		return nil
 	}
 	var err error
@@ -382,6 +470,18 @@ func (c *Controller) Stop() error {
 	if c.sshServer != nil {
 		c.sshServer.Stop()
 		c.sshServer = nil
+	}
+	if c.singboxInstance != nil {
+		c.singboxInstance.Stop()
+		c.singboxInstance = nil
+	}
+	if c.dnsEngine != nil {
+		c.dnsEngine.Stop()
+		c.dnsEngine = nil
+	}
+	if c.pathGuard != nil {
+		c.pathGuard.Stop()
+		c.pathGuard = nil
 	}
 	releaseCore()
 	return err

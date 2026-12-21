@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart' show listEquals, setEquals;
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
@@ -13,17 +14,23 @@ import '../models/cf_account.dart';
 import '../models/settings.dart';
 import '../models/theme_color.dart';
 import '../services/cloudflare_api.dart';
+import '../services/builtin_pool.dart';
 import '../services/geo_assets.dart';
+import '../services/geo_country.dart';
+import '../services/psiphon_regions.dart';
 import '../services/local_proxy.dart';
 import '../services/masque.dart';
 import '../services/mitm_ca.dart';
 import '../services/cloudflare_client.dart';
 import '../services/my_ip.dart';
 import '../services/net_errors.dart';
+import '../services/singbox/config.dart';
+import '../services/subscription.dart';
 import '../services/tor_bridges.dart';
 import '../services/updates.dart';
 import '../services/vpn_channel.dart';
 import '../services/warp.dart';
+import '../services/xray/builds/constants.dart';
 import '../services/xray/models.dart';
 import '../services/xray/xray_config_builder.dart';
 
@@ -164,8 +171,24 @@ class AppState extends ChangeNotifier {
   /// Bytes sent/received since the current connection started.
   int totalUp = 0;
   int totalDown = 0;
+
+  /// The 1 Hz traffic sample on its own listenable: the speed cards rebuild from this, so the
+  /// once-a-second sample never rebuilds the rest of the home page through [AppScope].
+  final ValueNotifier<({int up, int down, int totalUp, int totalDown})> traffic =
+      ValueNotifier((up: 0, down: 0, totalUp: 0, totalDown: 0));
+
+  void _publishTraffic() => traffic.value = (
+    up: upSpeed,
+    down: downSpeed,
+    totalUp: totalUp,
+    totalDown: totalDown,
+  );
+
   int? pingMs;
   bool pinging = false;
+
+  /// The last tunnel latency measured per type (ms), for [connectFastest].
+  final Map<ConnectionMode, int> modeLatency = {};
 
   /// Exit IPs seen by Cloudflare-hosted and other sites (while connected).
   MyIps? myIps;
@@ -194,8 +217,22 @@ class AppState extends ChangeNotifier {
   List<ConnectionMode> get availableModes => [
     for (final m in const [
       ConnectionMode.worker,
+      // One zero-config type: Premium rides the prepared subscription pool —
+      // the fastest of the family. Auto / Instant / Free were cut (the same
+      // pool, the same servers); stored picks migrate to Premium in [mode].
+      ConnectionMode.premium,
+      ConnectionMode.realtime,
+      ConnectionMode.dnsPath,
       ConnectionMode.masque,
       ConnectionMode.warp,
+      ConnectionMode.hysteria2,
+      ConnectionMode.tuic,
+      ConnectionMode.anytls,
+      ConnectionMode.reality,
+      ConnectionMode.trojan,
+      ConnectionMode.shadowsocks,
+      ConnectionMode.wireguard,
+      ConnectionMode.xdrive,
       ConnectionMode.psiphon,
       ConnectionMode.tor,
       ConnectionMode.ssh,
@@ -206,6 +243,20 @@ class AppState extends ChangeNotifier {
         ConnectionMode.warp => profile.warp.account != null,
         ConnectionMode.masque => profile.masque.account != null,
         ConnectionMode.ssh => profile.ssh.isConfigured,
+        ConnectionMode.realtime => profile.realtime.isConfigured,
+        // DNS Path / Premium / Instant share the subscription settings with Realtime;
+        // Auto and Free never need one (Psiphon fallback / the baked pool).
+        ConnectionMode.dnsPath ||
+        ConnectionMode.premium ||
+        ConnectionMode.instant => profile.realtime.isConfigured,
+        ConnectionMode.hysteria2 => profile.hysteria2.isConfigured,
+        ConnectionMode.tuic => profile.tuic.isConfigured,
+        ConnectionMode.anytls => profile.anytls.isConfigured,
+        ConnectionMode.reality => profile.reality.isConfigured,
+        ConnectionMode.trojan => profile.trojan.isConfigured,
+        ConnectionMode.shadowsocks => profile.shadowsocks.isConfigured,
+        ConnectionMode.wireguard => profile.wireguard.isConfigured,
+        ConnectionMode.xdrive => profile.xdrive.isConfigured,
         _ => true,
       })
         m,
@@ -213,9 +264,18 @@ class AppState extends ChangeNotifier {
 
   /// The chosen type, or the first available one when it can't be used (yet).
   ConnectionMode get mode {
-    final chosen =
+    var chosen =
         ConnectionMode.values.asNameMap()[device.connectionType] ??
         ConnectionMode.worker;
+    // Auto / Instant / Free were cut (they ride Premium's pool): a stored pick
+    // from an older install lands on Premium instead of the first entry.
+    chosen = switch (chosen) {
+      ConnectionMode.auto ||
+      ConnectionMode.instant ||
+      ConnectionMode.free =>
+        ConnectionMode.premium,
+      _ => chosen,
+    };
     final available = availableModes;
     return available.contains(chosen) ? chosen : available.first;
   }
@@ -310,6 +370,11 @@ class AppState extends ChangeNotifier {
   /// [region]: an exitRegions code, or empty for the fastest (any region).
   void setExitRegion(String region) => write('device.exit.region', region);
 
+  /// The Location row's choice: a stored exit-country preference for every mode.
+  /// Region-capable exits (Psiphon / Tor) honour it whenever they are the exit;
+  /// other exits keep their own path. Setting it never switches the engine.
+  void setExitLocation(String code) => setExitRegion(code);
+
   /// Tor type: a torBridges name.
   void setTorBridge(String bridge) =>
       write('device.connection.torBridge', bridge);
@@ -343,6 +408,15 @@ class AppState extends ChangeNotifier {
     _stored = Profile.fromJson(_decodeMap(_prefs.getString(_kProfile)))
         .updated('vless', null);
     device = DeviceSettings.fromJson(_decodeMap(_prefs.getString(_kDevice)));
+    // The VPN / Proxy toggle was cut from the home page: an install left in
+    // Proxy mode would have no way back, so it returns to VPN on startup.
+    if (device.appMode == AppMode.proxy) setAppMode(AppMode.vpn);
+    // The Location menu's working options (best-effort; the full menu shows
+    // until these land). Read `_stored`, not [profile]: touching the getter
+    // this early caches a profile built before the Cloudflare accounts load —
+    // and with them the selected deployment's VLESS settings.
+    unawaited(_refreshSubRegions(_stored.realtime.links));
+    unawaited(_refreshPsiphonRegions());
     if (_prefs.containsKey('configOverrides')) {
       await _prefs.remove('configOverrides');
     }
@@ -383,11 +457,17 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  var _disposed = false;
+
   @override
   void dispose() {
+    _disposed = true;
     _stateSub?.cancel();
     _trafficTimer?.cancel();
+    _guardTimer?.cancel();
+    _pickWatchdog?.cancel();
     _lanTimer?.cancel();
+    traffic.dispose();
     super.dispose();
   }
 
@@ -519,7 +599,7 @@ class AppState extends ChangeNotifier {
     if (data is! Map ||
         data['format'] != _settingsFileFormat ||
         data['profile'] is! Map) {
-      throw const FormatException("This isn't a BPB settings file.");
+      throw const FormatException("This isn't an Aether settings file.");
     }
     final imported = Profile.fromJson(
       Map<String, dynamic>.from(data['profile'] as Map),
@@ -535,7 +615,7 @@ class AppState extends ChangeNotifier {
     final wasConnected = status == VpnStatus.connected;
     final sameSession = connectedAt != null && connectedAt == event.connectedAt;
     status = event.status;
-    error = event.error;
+    error = event.error ?? _pendingError;
     connectedAt = event.connectedAt;
     exitDetail = event.detail;
     if (error != null && error!.contains(_sshKeyChanged) && profile.ssh.hostKey.isNotEmpty) {
@@ -546,17 +626,36 @@ class AppState extends ChangeNotifier {
     }
     if (status == VpnStatus.connected) {
       _startTrafficTimer();
+      _pickWatchdog?.cancel();
+      _pickWatchdog = null;
+      _pickFails = 0;
+      _workerWatchdog?.cancel();
+      _workerWatchdog = null;
+      final guardMode = startModeForGuard;
+      if (guardMode != null) _startPathGuardSupervisor(guardMode);
       if (!wasConnected && !sameSession) {
         needsReconnect = false;
         totalUp = totalDown = 0;
+        upSpeed = downSpeed = 0;
+        _publishTraffic();
         if (mode == ConnectionMode.ssh) unawaited(_rememberSshHostKey());
+        unawaited(testPing()); // first latency reading without a tap
         unawaited(refreshMyIps());
         unawaited(refreshUsage());
         _redeployDue(); // The API may only be reachable through the tunnel.
       }
     } else {
       _trafficTimer?.cancel();
+      _guardTimer?.cancel();
+      _guardTimer = null;
+      if (status == VpnStatus.disconnected) {
+        _pickWatchdog?.cancel();
+        _pickWatchdog = null;
+        _workerWatchdog?.cancel();
+        _workerWatchdog = null;
+      }
       upSpeed = downSpeed = 0;
+      _publishTraffic();
       if (status == VpnStatus.disconnected) {
         pingMs = null;
         needsReconnect = false;
@@ -586,6 +685,58 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// The mode the path guard watches: only the pool types run one (set by
+  /// [_start] on a successful connect).
+  ConnectionMode? startModeForGuard;
+
+  Timer? _guardTimer;
+  var _guardBad = 0;
+  var _guardErrors = 0;
+
+  /// Path guard (core/pathguard): while Premium / Auto are connected, poll the
+  /// engine's health endpoint; when the whole pool stops answering twice in a
+  /// row, re-prep and reconnect onto a server that works — the cut-out-and-heal
+  /// loop behind "no disconnects". The guard not running ends the polling.
+  void _startPathGuardSupervisor(ConnectionMode m) {
+    if (m != ConnectionMode.premium && m != ConnectionMode.auto) return;
+    if (_guardTimer != null) return;
+    _guardBad = 0;
+    _guardErrors = 0;
+    _guardTimer = Timer.periodic(const Duration(seconds: 20), (_) async {
+      if (isBusy || status != VpnStatus.connected) return;
+      final bool anyOk;
+      try {
+        final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+        final req = await client
+            .getUrl(Uri.parse('http://127.0.0.1:$pathGuardPort/state'))
+            .timeout(const Duration(seconds: 5));
+        final resp = await req.close().timeout(const Duration(seconds: 5));
+        final body = await utf8.decoder.bind(resp).join();
+        client.close(force: true);
+        final targets = (jsonDecode(body) as Map)['targets'];
+        anyOk = targets is Map &&
+            targets.values.any((t) => t is Map && t['ok'] == true);
+        _guardErrors = 0;
+      } catch (_) {
+        // The engine isn't running (or the device is asleep): a few misses stop
+        // the polling instead of erroring forever.
+        if (++_guardErrors >= 3) {
+          _guardTimer?.cancel();
+          _guardTimer = null;
+        }
+        return;
+      }
+      if (anyOk) {
+        _guardBad = 0;
+        return;
+      }
+      if (++_guardBad >= 2) {
+        _guardBad = 0;
+        await reconnect(); // re-pings the pool and lands on a healthy server
+      }
+    });
+  }
+
   void _startTrafficTimer() {
     _trafficTimer?.cancel();
     _trafficTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
@@ -595,7 +746,8 @@ class AppState extends ChangeNotifier {
         downSpeed = t.down;
         totalUp = t.totalUp;
         totalDown = t.totalDown;
-        notifyListeners();
+        // Only the traffic cards listen to this; no global rebuild each second.
+        _publishTraffic();
       } catch (_) {
         // Core stopping; ignore.
       }
@@ -608,6 +760,9 @@ class AppState extends ChangeNotifier {
   Future<void> connect() async {
     if (isBusy) return;
     error = null;
+    _pendingError = null;
+    _pickFails = 0;
+    _workerTries = 0;
     status = VpnStatus.connecting;
     notifyListeners();
     try {
@@ -674,11 +829,390 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Live ping samples of the Realtime subscription (link → ms / when), so a double
+  /// tap on connect doesn't pay for a second full sweep.
+  final Map<String, ({int ms, int at})> _realtimePingCache = {};
+
+  /// The Location menu's countries for the subscription types (their servers'
+  /// own locations) and for Psiphon (its live regions) — only options that
+  /// actually work; empty until the first computation, which shows the full menu.
+  Set<String> _subRegions = {};
+  Set<String> _psiphonRegions = {};
+
+  /// The subscription-based types, whose Location list comes from the pool.
+  static const _subModes = {
+    ConnectionMode.realtime,
+    ConnectionMode.dnsPath,
+    ConnectionMode.premium,
+    ConnectionMode.instant,
+    ConnectionMode.auto,
+    ConnectionMode.free,
+  };
+
+  /// The Location menu's countries: the subscription's own server countries for
+  /// the subscription types, Psiphon's live server regions when Psiphon is the
+  /// exit (or Auto's fallback), and the full menu otherwise. Offering a country
+  /// that can't work is what made every pick look like it "landed in Germany".
+  Set<String> get locationOptions {
+    if (_subModes.contains(mode) && _subRegions.isNotEmpty) return _subRegions;
+    if ((mode == ConnectionMode.psiphon || exitNode == ExitNode.psiphon) &&
+        _psiphonRegions.isNotEmpty) {
+      return _psiphonRegions;
+    }
+    return exitRegions.keys.toSet();
+  }
+
+  /// The distinct menu countries of [links]' servers — recomputed whenever the
+  /// link list changes (init and every successful fetch).
+  Future<void> _refreshSubRegions(List<String> links) async {
+    try {
+      await GeoCountry.ensureLoaded();
+    } catch (_) {
+      return;
+    }
+    final hosts = <String>{};
+    for (final link in links) {
+      final host = Subscription.endpointOf(link)?.$1;
+      if (host != null) hosts.add(host);
+    }
+    final menu = {
+      for (final c in GeoCountry.countriesOf(hosts))
+        if (exitRegions.containsKey(c)) c,
+    };
+    if (!setEquals(menu, _subRegions)) {
+      _subRegions = menu;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  /// Psiphon's live regions (the remote list the core itself downloads), cached
+  /// for a week; [PsiphonRegions.fallback] until a fetch lands.
+  Future<void> _refreshPsiphonRegions() async {
+    Set<String>? live;
+    try {
+      final cached = _prefs.getString('psiphon.regions');
+      final at = _prefs.getInt('psiphon.regionsAt') ?? 0;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (cached != null &&
+          now - at < const Duration(days: 7).inMilliseconds) {
+        live = (jsonDecode(cached) as List).whereType<String>().toSet();
+      } else {
+        live = await PsiphonRegions.fetch();
+        if (live.isNotEmpty) {
+          await _prefs.setString('psiphon.regions', jsonEncode(live.toList()));
+          await _prefs.setInt('psiphon.regionsAt', now);
+        }
+      }
+    } catch (_) {
+      // Keep whatever we had (or the fallback below).
+    }
+    final source = live != null && live.isNotEmpty
+        ? live
+        : PsiphonRegions.fallback;
+    final menu = {
+      for (final c in source)
+        if (exitRegions.containsKey(c)) c,
+    };
+    if (!setEquals(menu, _psiphonRegions)) {
+      _psiphonRegions = menu;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  /// Realtime subscription: re-fetch the link list when it's older than refreshSeconds
+  /// (a failed fetch falls back to the cached servers), then ping every server live and
+  /// store the fastest as the link the build dials — this runs before EVERY connect.
+  /// The subscription's links: fetched when older than refreshSeconds (a failed
+  /// fetch falls back to the cached list; an empty cache throws).
+  Future<List<String>> _subscriptionLinks() async {
+    final rt = profile.realtime;
+    final url = rt.url.trim();
+    if (url.isEmpty) {
+      throw StateError('Set the subscription URL in Settings first.');
+    }
+    var links = rt.links;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (links.isEmpty || now - rt.fetchedAt > rt.refreshSeconds * 1000) {
+      try {
+        final fresh = await Subscription.fetch(url);
+        links = fresh;
+        _realtimePingCache.clear();
+        write('realtime.links', fresh);
+        write('realtime.fetchedAt', now);
+        unawaited(_refreshSubRegions(fresh));
+      } catch (e) {
+        if (links.isEmpty) {
+          throw StateError('Subscription refresh failed: $e');
+        }
+        // Offline: the cached servers still connect; the next connect refreshes.
+      }
+    }
+    if (links.isEmpty) {
+      throw StateError('The subscription has no usable servers.');
+    }
+    return links;
+  }
+
+  /// Realtime / DNS Path / Premium / Auto: fetch, then ping down to the pick.
+  /// When not a single server answers the sweep the connect fails here: a dead
+  /// pick must never reach the tunnel, where it would sit on "Connecting" while
+  /// the service retries a server that was dead from the start.
+  Future<void> _prepareRealtime() async {
+    final links = await _subscriptionLinks();
+    final best = await _fastestRealtime(links);
+    if (best == null) {
+      throw StateError(
+        'No subscription server answered the ping. Check your connection and try again.',
+      );
+    }
+    if (best != profile.realtime.selected) {
+      write('realtime.selected', best);
+    }
+  }
+
+  /// Instant: the same fetch, but no ping sweep on the connect path — the cached
+  /// pick (inside the chosen Location's country) goes out while the ranking
+  /// refreshes in the background for the next connect and Premium's pool.
+  Future<void> _prepareInstant() async {
+    final links = await _subscriptionLinks();
+    final candidates = await _aliveCandidates(links);
+    var pick = profile.realtime.selected;
+    if (!candidates.contains(pick)) pick = candidates.first;
+    if (pick != profile.realtime.selected) {
+      write('realtime.selected', pick);
+    }
+    unawaited(_fastestRealtime(candidates));
+  }
+
+  /// Free: the pool baked into the app — no URL, no fetch — ranked like any list.
+  Future<void> _prepareFree() async {
+    if (builtinPool.isEmpty) {
+      throw StateError('The built-in server pool is empty.');
+    }
+    final best = await _fastestRealtime(builtinPool);
+    if (best == null) {
+      throw StateError(
+        'No built-in server answered the ping. Check your connection and try again.',
+      );
+    }
+    if (best != profile.realtime.selected) {
+      write('realtime.selected', best);
+    }
+  }
+
+  /// [links] limited to the chosen Location's country — so the pick (and the
+  /// my-IP check) actually lands where the user asked. When the country has no
+  /// server in the pool, the full list still connects.
+  Future<List<String>> _inExitRegion(List<String> links) async {
+    final region = device.exitRegion;
+    if (region.isEmpty) return links;
+    try {
+      await GeoCountry.ensureLoaded();
+    } catch (_) {
+      return links;
+    }
+    final filtered = <String>[];
+    for (final link in links) {
+      final host = Subscription.endpointOf(link)?.$1;
+      if (host != null && GeoCountry.of(host) == region) filtered.add(link);
+    }
+    return filtered.isEmpty ? links : filtered;
+  }
+
+  /// [links] minus this session's failed picks: servers that pinged fine but
+  /// never came up in the tunnel are dropped until the pool would empty (then
+  /// the blacklist clears rather than bricking the connect).
+  List<String> _sessionAlive(List<String> links) {
+    if (_pickBlacklist.isEmpty) return links;
+    final kept = [
+      for (final l in links)
+        if (!_pickBlacklist.contains(l)) l,
+    ];
+    if (kept.isEmpty) _pickBlacklist.clear();
+    return kept.isEmpty ? links : kept;
+  }
+
+  /// [links] limited to the chosen Location's country, then minus this
+  /// session's failed picks.
+  Future<List<String>> _aliveCandidates(List<String> links) async =>
+      _sessionAlive(await _inExitRegion(links));
+
+  /// The pick for [links]: the fastest of the Location's slice of the pool,
+  /// falling back to the whole pool when that slice is dead — a picked Location
+  /// must still connect (filter first, fallback second, like Psiphon). Null only
+  /// when not a single server in the whole pool answers.
+  Future<String?> _fastestRealtime(List<String> links) async {
+    final candidates = await _aliveCandidates(links);
+    final best = await _fastestAmong(candidates);
+    if (best != null || device.exitRegion.isEmpty) return best;
+    // The chosen Location's own servers are all dead (its slice of the pool
+    // answered nothing): fall back to the rest of the pool so a picked
+    // Location still connects — filter first, fallback second, like Psiphon.
+    final full = _sessionAlive(links);
+    if (listEquals(full, candidates)) return best;
+    return _fastestAmong(full);
+  }
+
+  /// The fastest of [candidates]: samples younger than 15 s are reused, the rest are
+  /// pinged live; the top eight become `realtime.ranked` (Premium's pool and the
+  /// path-guard's targets) - dead servers drop out of every list. Null when not
+  /// a single server answers (after one immediate re-sweep): the caller fails
+  /// the connect instead of dialing a server that didn't respond.
+  Future<String?> _fastestAmong(List<String> candidates) async {
+    var now = DateTime.now().millisecondsSinceEpoch;
+    const ttl = 15000;
+    final fresh = <String, int>{};
+    final stale = <String>[];
+    for (final link in candidates) {
+      final sample = _realtimePingCache[link];
+      if (sample != null && now - sample.at < ttl) {
+        fresh[link] = sample.ms;
+      } else {
+        stale.add(link);
+      }
+    }
+    if (stale.isNotEmpty) {
+      final pinged = await Subscription.pingAll(stale);
+      pinged.forEach(
+        (link, ms) => _realtimePingCache[link] = (ms: ms, at: now),
+      );
+      fresh.addAll(pinged);
+    }
+    if (fresh.isEmpty && stale.isNotEmpty) {
+      // Nothing answered - a blip, or the whole list went dark. One more sweep
+      // before giving up, so a momentary hiccup doesn't fail the connect.
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      now = DateTime.now().millisecondsSinceEpoch;
+      final again = await Subscription.pingAll(stale);
+      again.forEach(
+        (link, ms) => _realtimePingCache[link] = (ms: ms, at: now),
+      );
+      fresh.addAll(again);
+    }
+    final alive = {for (final l in candidates) if (fresh.containsKey(l)) l};
+    _realtimePingCache.removeWhere((link, _) => !alive.contains(link));
+    if (alive.isEmpty) return null;
+    final ranked = [
+      for (final e in (fresh.entries.toList()
+            ..sort((a, b) => a.value.compareTo(b.value)))
+          .take(8))
+        e.key,
+    ];
+    if (!listEquals(ranked, profile.realtime.ranked)) {
+      write('realtime.ranked', ranked);
+    }
+    return ranked.first;
+  }
+
+  /// Single-pick subscription servers that failed the connection check this
+  /// session: dropped from every candidate list until the pool would empty.
+  final _pickBlacklist = <String>{};
+
+  /// A message a stop must carry to the UI (native events keep clearing
+  /// [error] with their own, usually empty, value).
+  String? _pendingError;
+
+  Timer? _pickWatchdog;
+  var _pickFails = 0;
+
+  /// The types that dial exactly one prepared server (no balancer watching it):
+  /// a pick that hasn't come up within [pickGrace] is dead - blacklist it and
+  /// reconnect onto the next ping-alive server.
+  static const _singlePickModes = {
+    ConnectionMode.realtime,
+    ConnectionMode.dnsPath,
+  };
+
+  /// How long a single pick has to pass the connection check. Static (not
+  /// final) so tests can shorten it, like [Subscription.pinger].
+  static Duration pickGrace = const Duration(seconds: 20);
+
+  static const _pickMaxFails = 3;
+
+  void _armPickWatchdog() {
+    _pickWatchdog?.cancel();
+    _pickWatchdog = Timer(pickGrace, () async {
+      _pickWatchdog = null;
+      if (status != VpnStatus.connecting) return;
+      final dead = profile.realtime.selected.trim();
+      if (dead.isEmpty) return;
+      _pickBlacklist.add(dead);
+      if (++_pickFails >= _pickMaxFails) {
+        _pendingError =
+            'The subscription servers failed the connection check. '
+            'Try again, or pick another Location.';
+        await VpnChannel.stop();
+        status = VpnStatus.disconnected;
+        error = _pendingError;
+        notifyListeners();
+        return;
+      }
+      await reconnect();
+    });
+  }
+
+  Timer? _workerWatchdog;
+  var _workerTries = 0;
+
+  /// The variants a stuck Worker connect cycles through: the native connection
+  /// check has to pass within [workerGrace], or the next variant of the same
+  /// worker gets its turn — Normal → Fragment → Browser Dialer — before the
+  /// service's own give-up message lands. Static so tests can shorten it,
+  /// like [pickGrace].
+  static Duration workerGrace = const Duration(seconds: 35);
+
+  static const _workerVariantOrder = [
+    ConnectionVariant.normal,
+    ConnectionVariant.fragment,
+    ConnectionVariant.browserDialer,
+  ];
+
+  void _armWorkerWatchdog() {
+    _workerWatchdog?.cancel();
+    _workerWatchdog = Timer(workerGrace, () async {
+      _workerWatchdog = null;
+      if (status != VpnStatus.connecting) return;
+      if (_workerTries >= _workerVariantOrder.length - 1) {
+        // Every variant had its turn; the service's connection check gives up
+        // on its own and reports why — don't shadow it with a second error.
+        return;
+      }
+      _workerTries++;
+      final current = _workerVariantOrder.indexOf(variant);
+      setVariant(
+        _workerVariantOrder[(current + 1) % _workerVariantOrder.length],
+      );
+      await reconnect();
+    });
+  }
+
   Future<void> _start() async {
-    final build = await buildConfig();
+    // Auto tries the subscription first; when it can't be reached at all it falls
+    // back to Psiphon, which connects from anywhere with no configuration. The
+    // other subscription types prepare their own pick before the build.
+    var startMode = mode;
+    switch (mode) {
+      case ConnectionMode.realtime ||
+          ConnectionMode.dnsPath ||
+          ConnectionMode.premium:
+        await _prepareRealtime();
+      case ConnectionMode.auto:
+        try {
+          await _prepareRealtime();
+        } catch (_) {
+          startMode = ConnectionMode.psiphon;
+        }
+      case ConnectionMode.instant:
+        await _prepareInstant();
+      case ConnectionMode.free:
+        await _prepareFree();
+      default:
+        break;
+    }
+    final build = await builder.build(startMode, variant: variant);
     // The Psiphon / Tor types connect directly. As an exit, Psiphon / Tor run only when the
     // config has their upstream inbound.
-    final exitType = switch (mode) {
+    final exitType = switch (startMode) {
       ConnectionMode.psiphon => ExitNode.psiphon,
       ConnectionMode.tor => ExitNode.tor,
       _ => null,
@@ -687,7 +1221,7 @@ class AppState extends ChangeNotifier {
     bool hasInbound(String tag) =>
         inbounds.any((i) => i is Map && i['tag'] == tag);
     final dnsMode =
-        mode == ConnectionMode.serverless &&
+        startMode == ConnectionMode.serverless &&
         serverlessMode == ServerlessMode.dns;
     // SSH is the connection; a selected Tor / Psiphon exit runs through its Xray inbound.
     final exit = dnsMode
@@ -707,7 +1241,7 @@ class AppState extends ChangeNotifier {
       config: config,
       // Shown after the app name in the notification header: "BPB · Fragment · Psiphon".
       remark: [
-        mode.label,
+        startMode.label,
         if (exitInRemark)
           XrayConfigBuilder.exitLabel(ExitNode.values.byName(exit)),
         if (proxyMode) 'Proxy',
@@ -720,19 +1254,39 @@ class AppState extends ChangeNotifier {
       exit: exit,
       exitDirect: exitType != null,
       exitRegion: dnsMode ? '' : device.exitRegion,
-      torBridge: mode == ConnectionMode.tor ? device.torBridge : null,
+      torBridge: startMode == ConnectionMode.tor ? device.torBridge : null,
       torCustomBridges: profile.tor.bridges,
       psiphonConfig: exit == 'psiphon'
-          ? XrayConfigBuilder.psiphonConfigFor(mode, device)
+          ? XrayConfigBuilder.psiphonConfigFor(startMode, device)
           : null,
-      sshConfig: mode == ConnectionMode.ssh
+      sshConfig: startMode == ConnectionMode.ssh
           ? jsonEncode(profile.ssh.toJson())
           : null,
+      singboxConfig:
+          startMode == ConnectionMode.tuic ||
+          startMode == ConnectionMode.anytls
+          ? jsonEncode(singboxConfigFor(startMode, profile))
+          : null,
       browserDialer:
-          mode == ConnectionMode.worker &&
+          startMode == ConnectionMode.worker &&
           variant == ConnectionVariant.browserDialer,
-      verifyConnection: mode.verifiesConnection,
+      verifyConnection: startMode.verifiesConnection,
     );
+    // The pick above is part of this session now; don't offer a stale "reconnect".
+    needsReconnect = false;
+    startModeForGuard = startMode;
+    if (_singlePickModes.contains(startMode)) {
+      _armPickWatchdog();
+    } else {
+      _pickWatchdog?.cancel();
+      _pickWatchdog = null;
+    }
+    if (startMode == ConnectionMode.worker) {
+      _armWorkerWatchdog();
+    } else {
+      _workerWatchdog?.cancel();
+      _workerWatchdog = null;
+    }
   }
 
   bool renewingWarp = false;
@@ -854,11 +1408,34 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       pingMs = await VpnChannel.measureDelay();
+      if (pingMs != null && pingMs! > 0) modeLatency[mode] = pingMs!;
     } catch (_) {
       pingMs = -1;
     }
     pinging = false;
     notifyListeners();
+  }
+
+  /// One tap: the fastest path — the best-measured available type, with no pinned exit
+  /// or region — then connect (or switch the running session to it).
+  Future<void> connectFastest() async {
+    if (isBusy) return;
+    final candidates = [
+      for (final m in availableModes)
+        if ((modeLatency[m] ?? -1) > 0) m,
+    ]..sort((a, b) => modeLatency[a]!.compareTo(modeLatency[b]!));
+    final target = candidates.isNotEmpty ? candidates.first : mode;
+    if (target != mode) setMode(target);
+    // The fastest path never pins an exit: default engine, any region.
+    if (target != ConnectionMode.psiphon && target != ConnectionMode.tor) {
+      setExitNode(ExitNode.worker);
+    }
+    setExitRegion('');
+    if (status == VpnStatus.disconnected) {
+      await connect();
+    } else {
+      await reconnect();
+    }
   }
 
   /// Looks up the exit IPs (tunnel when connected, local ISP when disconnected).

@@ -2,6 +2,8 @@ import 'dart:ui' show Color;
 
 /// App theme colours the user can pick; each seeds the whole Material palette.
 enum ThemeColor {
+  /// Aether's default: a cool aqua that suits the aurora background.
+  aurora('Aurora', Color(0xFF00B8A9)),
   blue('Blue', Color(0xFF2F6BFF)),
   green('Green', Color(0xFF1FA463)),
   teal('Teal', Color(0xFF00897B)),
